@@ -14,7 +14,7 @@ import { Counter, Gauge, Rate, Trend } from 'k6/metrics';
 
 const BASE = __ENV.BASE_URL || 'http://web:8080';
 const USERS = Number(__ENV.USERS || 5000);
-const ARRIVAL_SECONDS = Number(__ENV.ARRIVAL_SECONDS || 20);
+const ARRIVAL_SECONDS = Number(__ENV.ARRIVAL_SECONDS || 10);
 const RUN = __ENV.RUN_ID;
 const SEATS = 100;
 const RATE_PER_MINUTE = Number(__ENV.ADMISSION_RATE || 600);
@@ -40,6 +40,7 @@ const unexpected = new Counter('unexpected_errors');
 const unexpectedRate = new Rate('unexpected_error_rate');
 const peakActive = new Gauge('peak_active_sessions');
 const admittedTotal = new Gauge('admitted_total');
+const inLine = new Gauge('customers_in_line');
 
 export const options = {
   scenarios: {
@@ -255,6 +256,7 @@ export function monitor({ eventId, admin }) {
       const at = Date.now();
       peakActive.add(queue.peakActive);
       admittedTotal.add(queue.admittedTotal);
+      inLine.add(queue.waiting);
       if (queue.peakActive > MAX_ACTIVE) breaches.add(1);
       if (previous) {
         // one second's worth of burst, plus the time that the two readings themselves took
@@ -283,6 +285,7 @@ requests                  ${total('http_reqs')}  (${m.http_reqs.values.rate.toFi
 latency p50 p95 p99 max   ${trend('http_req_duration')}
 hold    p50 p95 p99 max   ${trend('hold_request')}
 queue   p50 p95 p99 max   ${trend('queue_wait_all')}
+most people in line       ${m.customers_in_line ? m.customers_in_line.values.max : 0}
 tickets sold / buyers     ${total('tickets_sold')} / ${total('buyers')}
 told it is sold out       ${total('customers_told_sold_out')}
 expected seat conflicts   ${total('expected_seat_conflicts')}

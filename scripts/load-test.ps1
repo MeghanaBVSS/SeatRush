@@ -58,7 +58,7 @@ try {
         $ids = @(docker @compose ps -q)
         $watcher = Start-Process docker -ArgumentList (@('stats', '--format', '"{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}"') + $ids) -RedirectStandardOutput $samples -PassThru -NoNewWindow
         $log = Join-Path $out "k6-$count.log"
-        $arrival = [math]::Max(5, [math]::Min(30, [int]($count / 150)))
+        $arrival = [math]::Max(5, [math]::Min(10, [int]($count / 250)))
         docker @compose run --rm -e "USERS=$count" -e "RUN_ID=$run" -e "ARRIVAL_SECONDS=$arrival" k6 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log
         $k6 = $LASTEXITCODE
         Stop-Process -Id $watcher.Id -ErrorAction SilentlyContinue
