@@ -1,0 +1,566 @@
+{
+  "run": "100-20261226180801",
+  "users": 100,
+  "passed": true,
+  "eventId": "8c20a0b9-d497-4b43-84d7-32c064b9387f",
+  "at": "2026-12-26T18:08:54Z",
+  "commit": "677ea2f",
+  "environment": {
+    "docker": "29.10.2, Ubuntu 24.04.5 LTS, kernel 6.18.44-fc-v5705, 4 CPUs, 16868499456 bytes of memory",
+    "runner": "local"
+  },
+  "evidence": {
+    "holds": 83,
+    "expiredHolds": 10,
+    "expiredSeatsSoldLater": 11,
+    "bookings": 73,
+    "declinedPayments": 8,
+    "latePaymentsRefunded": 0
+  },
+  "invariants": [
+    {
+      "invariant": "bookable seats",
+      "expected": 100,
+      "actual": 100,
+      "result": "PASS"
+    },
+    {
+      "invariant": "seats sold",
+      "expected": 100,
+      "actual": 100,
+      "result": "PASS"
+    },
+    {
+      "invariant": "different seats sold",
+      "expected": 100,
+      "actual": 100,
+      "result": "PASS"
+    },
+    {
+      "invariant": "seats sold more than once",
+      "expected": 0,
+      "actual": 0,
+      "result": "PASS"
+    },
+    {
+      "invariant": "seats marked booked",
+      "expected": 100,
+      "actual": 100,
+      "result": "PASS"
+    },
+    {
+      "invariant": "seats still held",
+      "expected": 0,
+      "actual": 0,
+      "result": "PASS"
+    },
+    {
+      "invariant": "booked seats whose booking disagrees",
+      "expected": 0,
+      "actual": 0,
+      "result": "PASS"
+    },
+    {
+      "invariant": "bookings not in the confirmed state",
+      "expected": 0,
+      "actual": 0,
+      "result": "PASS"
+    },
+    {
+      "invariant": "bookings without exactly one successful payment",
+      "expected": 0,
+      "actual": 0,
+      "result": "PASS"
+    },
+    {
+      "invariant": "successful payments without a booking",
+      "expected": 0,
+      "actual": 0,
+      "result": "PASS"
+    },
+    {
+      "invariant": "reservations charged twice by the provider",
+      "expected": 0,
+      "actual": 0,
+      "result": "PASS"
+    },
+    {
+      "invariant": "cents kept by the provider minus cents booked",
+      "expected": 0,
+      "actual": 0,
+      "result": "PASS"
+    },
+    {
+      "invariant": "bookings whose total differs from their seats",
+      "expected": 0,
+      "actual": 0,
+      "result": "PASS"
+    },
+    {
+      "invariant": "payments still pending",
+      "expected": 0,
+      "actual": 0,
+      "result": "PASS"
+    },
+    {
+      "invariant": "customers with more than one booking",
+      "expected": 0,
+      "actual": 0,
+      "result": "PASS"
+    },
+    {
+      "invariant": "messages not yet published",
+      "expected": 0,
+      "actual": 0,
+      "result": "PASS"
+    },
+    {
+      "invariant": "dead letters",
+      "expected": 0,
+      "actual": 0,
+      "result": "PASS"
+    },
+    {
+      "invariant": "customers notified twice about one booking",
+      "expected": 0,
+      "actual": 0,
+      "result": "PASS"
+    }
+  ],
+  "peaks": {
+    "redis": {
+      "cpuPercent": 5.74,
+      "memoryMiB": 8.0
+    },
+    "kafka": {
+      "cpuPercent": 188.94,
+      "memoryMiB": 459.0
+    },
+    "web": {
+      "cpuPercent": 5.42,
+      "memoryMiB": 19.0
+    },
+    "backend": {
+      "cpuPercent": 66.79,
+      "memoryMiB": 489.0
+    },
+    "postgres": {
+      "cpuPercent": 17.72,
+      "memoryMiB": 128.0
+    }
+  },
+  "k6": {
+    "http_req_waiting": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "max": 247.985075,
+        "count": 1795,
+        "min": 0.496611,
+        "avg": 4.426799908635101,
+        "med": 1.781148,
+        "p(90)": 7.645147800000002,
+        "p(95)": 11.130541299999996,
+        "p(99)": 34.020941739999984
+      }
+    },
+    "vus": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "value": 1,
+        "min": 1,
+        "max": 101
+      }
+    },
+    "data_sent": {
+      "type": "counter",
+      "contains": "data",
+      "values": {
+        "count": 859938,
+        "rate": 18403.404193395327
+      }
+    },
+    "iteration_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "max": 46442.67581,
+        "count": 101,
+        "min": 2062.877026,
+        "avg": 14020.865060019802,
+        "med": 6970.081927,
+        "p(90)": 40432.943726,
+        "p(95)": 40776.932961,
+        "p(99)": 41137.825262
+      }
+    },
+    "customers_told_sold_out": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 17,
+        "rate": 0.36381445091125236
+      }
+    },
+    "peak_active_sessions": {
+      "contains": "default",
+      "values": {
+        "value": 40,
+        "min": 0,
+        "max": 40
+      },
+      "type": "gauge"
+    },
+    "duplicate_effects": {
+      "contains": "default",
+      "values": {
+        "count": 0,
+        "rate": 0
+      },
+      "thresholds": {
+        "count==0": {
+          "ok": true
+        }
+      },
+      "type": "counter"
+    },
+    "http_req_duration{expected_response:true}": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(95)": 11.254250099999998,
+        "p(99)": 34.21569035999999,
+        "max": 248.347623,
+        "count": 1795,
+        "min": 0.573608,
+        "avg": 4.560111105849586,
+        "med": 1.919657,
+        "p(90)": 7.833283200000003
+      }
+    },
+    "tickets_sold": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 100,
+        "rate": 2.140085005360308
+      },
+      "thresholds": {
+        "count==100": {
+          "ok": true
+        }
+      }
+    },
+    "vus_max": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "max": 101,
+        "value": 101,
+        "min": 101
+      }
+    },
+    "buyers": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 73,
+        "rate": 1.5622620539130248
+      }
+    },
+    "queue_wait_all": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(90)": 5879.300000000001,
+        "p(95)": 6165.349999999999,
+        "p(99)": 6339.35,
+        "max": 6374,
+        "count": 100,
+        "min": 1378,
+        "avg": 3374.26,
+        "med": 3126
+      }
+    },
+    "checks": {
+      "contains": "default",
+      "values": {
+        "fails": 0,
+        "rate": 1,
+        "passes": 8
+      },
+      "type": "rate"
+    },
+    "iterations": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 101,
+        "rate": 2.161485855413911
+      }
+    },
+    "holds_abandoned": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 10,
+        "rate": 0.2140085005360308
+      }
+    },
+    "unexpected_errors": {
+      "values": {
+        "count": 0,
+        "rate": 0
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "expected_admission_refusals": {
+      "values": {
+        "count": 3,
+        "rate": 0.06420255016080924
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "http_reqs": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1795,
+        "rate": 38.41452584621753
+      }
+    },
+    "customers_in_line": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "value": 0,
+        "min": 0,
+        "max": 46
+      }
+    },
+    "data_received": {
+      "type": "counter",
+      "contains": "data",
+      "values": {
+        "count": 2854311,
+        "rate": 61084.681717349864
+      }
+    },
+    "customers_without_an_answer": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 0,
+        "rate": 0
+      },
+      "thresholds": {
+        "count==0": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_blocked": {
+      "values": {
+        "p(99)": 0.43004585999999995,
+        "max": 16.442362,
+        "count": 1795,
+        "min": 0.001278,
+        "avg": 0.03755310529247911,
+        "med": 0.006059,
+        "p(90)": 0.0118108,
+        "p(95)": 0.2513659
+      },
+      "type": "trend",
+      "contains": "time"
+    },
+    "hold_request": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "count": 315,
+        "min": 2.129898,
+        "avg": 7.716122476190481,
+        "med": 5.448071,
+        "p(90)": 8.690256800000002,
+        "p(95)": 9.9736234,
+        "p(99)": 99.03798122000123,
+        "max": 187.164987
+      }
+    },
+    "admission_limit_breaches": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 0,
+        "rate": 0
+      },
+      "thresholds": {
+        "count==0": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_receiving": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 0.0996959253481894,
+        "med": 0.084972,
+        "p(90)": 0.14176020000000006,
+        "p(95)": 0.18992469999999995,
+        "p(99)": 0.36405545999999994,
+        "max": 3.512838,
+        "count": 1795,
+        "min": 0.014554
+      }
+    },
+    "queue_wait_admitted": {
+      "contains": "time",
+      "values": {
+        "max": 6374,
+        "count": 100,
+        "min": 1378,
+        "avg": 3374.26,
+        "med": 3126,
+        "p(90)": 5879.300000000001,
+        "p(95)": 6165.349999999999,
+        "p(99)": 6339.35
+      },
+      "type": "trend"
+    },
+    "duplicate_requests_sent": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "rate": 1.091443352733757,
+        "count": 51
+      }
+    },
+    "http_req_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "min": 0.573608,
+        "avg": 4.560111105849586,
+        "med": 1.919657,
+        "p(90)": 7.833283200000003,
+        "p(95)": 11.254250099999998,
+        "p(99)": 34.21569035999999,
+        "max": 248.347623,
+        "count": 1795
+      }
+    },
+    "unexpected_error_rate": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 1703
+      },
+      "thresholds": {
+        "rate<0.001": {
+          "ok": true
+        }
+      }
+    },
+    "waiting_room_bypasses": {
+      "thresholds": {
+        "count==0": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 0,
+        "rate": 0
+      }
+    },
+    "http_req_connecting": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "min": 0,
+        "avg": 0.02454735543175488,
+        "med": 0,
+        "p(90)": 0,
+        "p(95)": 0.18043119999999993,
+        "p(99)": 0.30600771999999954,
+        "max": 16.321832,
+        "count": 1795
+      }
+    },
+    "http_req_failed": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 1795
+      }
+    },
+    "http_req_sending": {
+      "contains": "time",
+      "values": {
+        "count": 1795,
+        "min": 0.004556,
+        "avg": 0.03361527186629524,
+        "med": 0.030524,
+        "p(90)": 0.05781340000000001,
+        "p(95)": 0.0730845,
+        "p(99)": 0.11328827999999995,
+        "max": 0.282609
+      },
+      "type": "trend"
+    },
+    "payment_to_booking": {
+      "contains": "time",
+      "values": {
+        "p(99)": 3699.8000000000006,
+        "max": 4031,
+        "count": 73,
+        "min": 13,
+        "avg": 267.4657534246575,
+        "med": 19,
+        "p(90)": 32,
+        "p(95)": 3524.8
+      },
+      "type": "trend"
+    },
+    "expected_seat_conflicts": {
+      "contains": "default",
+      "values": {
+        "count": 232,
+        "rate": 4.9649972124359145
+      },
+      "type": "counter"
+    },
+    "admitted_total": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "value": 100,
+        "min": 0,
+        "max": 100
+      }
+    },
+    "http_req_tls_handshaking": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "count": 1795,
+        "min": 0,
+        "avg": 0,
+        "med": 0,
+        "p(90)": 0,
+        "p(95)": 0,
+        "p(99)": 0,
+        "max": 0
+      }
+    }
+  }
+}

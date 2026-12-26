@@ -1,0 +1,5 @@
+domain          = "tickets.example.com"
+certificate_arn = "arn:aws:acm:us-east-1:111122223333:certificate/00000000-0000-0000-0000-000000000000"
+image_tag       = "abc1234"
+# use_kafka         = true
+# high_availability = true

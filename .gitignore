@@ -18,3 +18,4 @@ load/out/
 .vscode/
 *.log
 .DS_Store
+.terraform.lock.hcl

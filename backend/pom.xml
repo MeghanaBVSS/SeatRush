@@ -13,6 +13,7 @@
   <version>1.0.0</version>
   <name>SeatRush Backend</name>
   <properties>
+    <skipUnitTests>false</skipUnitTests>
     <java.version>21</java.version>
     <springdoc.version>3.1.1</springdoc.version>
     <stripe.version>34.2.0</stripe.version>
@@ -59,7 +60,7 @@
       <!-- Unit tests (*Test) run with surefire, container-backed tests (*IT) with failsafe. -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId>
-        <configuration><argLine>-Xmx512m -XX:+EnableDynamicAgentLoading</argLine></configuration>
+        <configuration><skipTests>${skipUnitTests}</skipTests><argLine>-Xmx512m -XX:+EnableDynamicAgentLoading</argLine></configuration>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId>

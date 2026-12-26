@@ -1,0 +1,30 @@
+name: Load test
+
+# Started by hand, because it is heavy: 5,000 customers for 100 seats on a GitHub-hosted runner.
+on:
+  workflow_dispatch:
+    inputs:
+      stages:
+        description: Customers per stage, separated by commas
+        default: "500,1000,2500,5000"
+
+permissions:
+  contents: read
+
+jobs:
+  on-sale:
+    name: 100 seats, ${{ inputs.stages }} customers
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run every stage and check PostgreSQL after each
+        shell: pwsh
+        env: { STAGES: "${{ inputs.stages }}" }
+        run: |
+          if ($env:STAGES -notmatch '^\d{1,4}(,\d{1,4})*$') { throw 'Stages must be numbers such as 500,1000' }
+          ./scripts/setup.ps1
+          ./scripts/load-test.ps1 -Users $env:STAGES
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: load-test-results, path: load/out }
