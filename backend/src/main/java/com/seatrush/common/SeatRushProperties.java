@@ -1,0 +1,36 @@
+package com.seatrush.common;
+
+import java.time.Duration;
+import java.util.List;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/** All application settings. Secrets have no defaults; {@link SecretsCheck} rejects missing ones at startup. */
+@ConfigurationProperties("seatrush")
+public record SeatRushProperties(
+        String publicUrl,
+        List<String> allowedOrigins,
+        Auth auth,
+        Reservations reservations,
+        WaitingRoom waitingRoom,
+        Payments payments,
+        Bookings bookings,
+        Messaging messaging,
+        Seed seed) {
+
+    public record Auth(String jwtSecret, Duration accessTtl, Duration refreshTtl, boolean secureCookies,
+                       int maxLoginFailures, Duration lockout, int registrationsPerHour) {}
+
+    public record Reservations(Duration hold) {}
+
+    public record WaitingRoom(String tokenSecret, Duration sessionTtl, Duration disconnectAfter) {}
+
+    public record Payments(String provider, String mockWebhookSecret, Duration mockDelay, String stripeSecretKey,
+                           String stripePublishableKey, String stripeWebhookSecret, String stripeApiBase,
+                           Duration reconcileAfter) {}
+
+    public record Bookings(String ticketSecret, Duration cancellationCutoff) {}
+
+    public record Messaging(String transport) {}
+
+    public record Seed(boolean enabled, String adminPassword, String customerPassword) {}
+}

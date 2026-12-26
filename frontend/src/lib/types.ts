@@ -1,0 +1,78 @@
+export type Category = 'CONCERT' | 'MOVIE' | 'SPORT' | 'LIVE';
+export type EventStatus = 'DRAFT' | 'ON_SALE' | 'PAUSED' | 'CANCELLED';
+
+export interface Account { id: string; email: string; fullName: string; role: 'CUSTOMER' | 'ADMIN' }
+export interface Session { accessToken: string; expiresInSeconds: number; user: Account }
+
+export interface EventCard {
+  id: string; slug: string; title: string; tagline: string; category: Category; imageKey: string; venueName: string; city: string; timeZone: string;
+  startsAt: string; status: EventStatus; featured: boolean; waitingRoom: boolean; minPriceCents: number; maxPriceCents: number;
+  seatsTotal: number; seatsAvailable: number;
+}
+export interface EventPage { items: EventCard[]; total: number; page: number; size: number }
+export interface Tier { id: string; name: string; rank: number; priceCents: number; available: number }
+export interface EventDetail {
+  event: EventCard; description: string; doorsAt: string; durationMinutes: number; ageLimit: string; maxSeatsPerOrder: number;
+  venueAddress: string; tiers: Tier[];
+}
+
+export interface Seat { id: number; s: string; r: string; n: number; x: number; y: number; t: number; a: boolean }
+export interface Section { code: string; name: string; tierRank: number; outline: string; labelX: number; labelY: number }
+export interface SeatMap {
+  eventId: string; width: number; height: number; stage: { path: string; label: string; x: number; y: number };
+  sections: Section[]; seats: Seat[]; tiers: Tier[];
+}
+export interface Availability { held: number[]; booked: number[]; blocked: number[]; available: number }
+export type SeatState = 'available' | 'held' | 'booked' | 'blocked' | 'selected';
+
+export interface QueueStatus {
+  state: 'NOT_REQUIRED' | 'NOT_JOINED' | 'WAITING' | 'ADMITTED' | 'SOLD_OUT'; position: number; queueLength: number; activeSessions: number;
+  estimatedWaitSeconds?: number; admissionToken?: string; admittedUntil?: string; pollAfterMs?: number;
+}
+
+export interface HeldSeat { id: number; section: string; row: string; number: number; tier: string; priceCents: number }
+export interface Reservation {
+  id: string; eventId: string; eventSlug: string; eventTitle: string; status: 'ACTIVE' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED';
+  expiresAt: string; remainingMs: number; totalCents: number; seats: HeldSeat[];
+}
+
+export interface PaymentConfig { provider: 'mock' | 'stripe'; publishableKey?: string }
+export interface PaymentStarted { id: string; provider: string; status: string; amountCents: number; currency: string; clientSecret?: string }
+export type PaymentStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED' | 'REFUND_PENDING' | 'REFUNDED';
+export interface PaymentView {
+  id: string; reservationId: string; status: PaymentStatus; amountCents: number; failureReason?: string; bookingId?: string;
+  bookingReference?: string; refundStatus?: string;
+}
+
+export interface BookingSummary {
+  id: string; reference: string; status: 'CONFIRMED' | 'CANCELLED' | 'REFUNDED'; totalCents: number; createdAt: string; cancelledAt?: string;
+  eventId: string; eventSlug: string; eventTitle: string; imageKey: string; startsAt: string; doorsAt: string; venueName: string;
+  city: string; timeZone: string; venueAddress: string; seatCount: number; refundStatus?: 'PENDING' | 'COMPLETED' | 'FAILED';
+}
+export interface Ticket { id: string; section: string; row: string; number: number; tier: string; priceCents: number; code?: string }
+export interface BookingDetail { booking: BookingSummary; cancellable: boolean; cancellableUntil: string; tickets: Ticket[] }
+export interface Notification { id: string; title: string; body: string; link?: string; createdAt: string; readAt?: string }
+
+export interface Overview {
+  at: string;
+  totals: {
+    revenueCents: number; refundedCents: number; confirmedBookings: number; cancelledBookings: number; seatsSold: number; seatsTotal: number;
+    activeHolds: number; heldSeats: number; paymentFailures24h: number; bookingsLastHour: number; pendingRefunds: number; failedRefunds: number;
+    outboxBacklog: number; deadLetters: number;
+  };
+  daily: { day: string; revenueCents: number; bookings: number; cancellations: number }[];
+  live: { minute: string; bookings: number; failures: number }[];
+  occupancy: { eventId: string; title: string; sold: number; held: number; total: number; revenueCents: number }[];
+  queues: {
+    eventId: string; title: string; waiting: number; active: number; maxActive: number; ratePerMinute: number; admittedTotal: number;
+    peakActive: number; averageWaitMs: number;
+  }[];
+}
+export interface AuditEntry { id: number; occurredAt: string; actor: string; action: string; subject: string; details: Record<string, unknown> }
+export interface Venue { id: string; name: string; city: string; address: string; timeZone: string; layout: string; seats: number }
+export interface EventInput {
+  title: string; tagline: string; description: string; category: Category; startsAt: string; doorsAt: string; durationMinutes: number;
+  ageLimit: string; imageKey: string; featured: boolean; waitingRoom: boolean; admissionRatePerMin: number; maxActiveSessions: number;
+  maxSeatsPerOrder: number;
+}
+export interface AdminEvent { event: EventInput & { id: string; slug: string; status: EventStatus; venueId: string }; tiers: Tier[] }

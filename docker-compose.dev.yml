@@ -1,0 +1,27 @@
+# Infrastructure only, for running the backend and frontend from source.
+#   Lightweight (about 0.5 GB):  docker compose -f docker-compose.dev.yml up -d          + MESSAGING_TRANSPORT=in-process
+#   With Kafka:                  docker compose -f docker-compose.dev.yml --profile kafka up -d
+name: seatrush-dev
+
+services:
+  postgres:
+    extends: {file: docker-compose.yml, service: postgres}
+    ports: ["127.0.0.1:15432:5432"]
+    networks: !override [dev]
+  redis:
+    extends: {file: docker-compose.yml, service: redis}
+    ports: ["127.0.0.1:16379:6379"]
+    networks: !override [dev]
+  kafka:
+    extends: {file: docker-compose.yml, service: kafka}
+    profiles: [kafka]
+    ports: ["127.0.0.1:19092:19092"]
+    networks: !override [dev]
+
+networks:
+  dev:
+
+volumes:
+  postgres-data:
+  redis-data:
+  kafka-data:
