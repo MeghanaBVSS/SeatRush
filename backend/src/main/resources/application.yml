@@ -64,6 +64,7 @@ seatrush:
     jwt-secret: ${JWT_SECRET:}
     access-ttl: 15m
     refresh-ttl: 14d
+    refresh-reuse-leeway: 10s
     secure-cookies: ${SECURE_COOKIES:true}
     max-login-failures: 5
     lockout: 15m

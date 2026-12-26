@@ -17,7 +17,7 @@ public record SeatRushProperties(
         Messaging messaging,
         Seed seed) {
 
-    public record Auth(String jwtSecret, Duration accessTtl, Duration refreshTtl, boolean secureCookies,
+    public record Auth(String jwtSecret, Duration accessTtl, Duration refreshTtl, Duration refreshReuseLeeway, boolean secureCookies,
                        int maxLoginFailures, Duration lockout, int registrationsPerHour) {}
 
     public record Reservations(Duration hold) {}

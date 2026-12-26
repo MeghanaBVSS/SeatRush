@@ -38,8 +38,13 @@ class AuthIT extends IntegrationTest {
         assertThat(cookie(refreshed)).isNotEqualTo(cookie);
 
         // the old token was rotated away: using it again looks like theft and ends the whole session
+        // A reload can lose the rotated cookie, so the old one works for a few seconds. Later it means theft.
+        Reply retried = refresh(cookie);
+        assertThat(retried.status()).isEqualTo(200);
+        jdbc.sql("UPDATE refresh_tokens SET revoked_at = revoked_at - interval '11 seconds' WHERE revoked_at IS NOT NULL").update();
         assertThat(refresh(cookie).code()).isEqualTo("SESSION_EXPIRED");
         assertThat(refresh(cookie(refreshed)).code()).isEqualTo("SESSION_EXPIRED");
+        assertThat(refresh(cookie(retried)).code()).isEqualTo("SESSION_EXPIRED");
 
         String second = cookie(post("/api/auth/login", null, Map.of("email", email, "password", PASSWORD)));
         assertThat(post("/api/auth/logout", null, null, "Cookie", second, "X-Requested-With", "seatrush").status()).isEqualTo(204);

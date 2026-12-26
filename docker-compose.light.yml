@@ -1,0 +1,10 @@
+# Low-memory profile: no Kafka. The outbox is still used, and its messages are delivered inside the backend.
+services:
+  kafka: !reset null
+  backend:
+    environment:
+      MESSAGING_TRANSPORT: in-process
+    depends_on: !override
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    mem_limit: 768m

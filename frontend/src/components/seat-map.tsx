@@ -177,7 +177,12 @@ export function SeatMap({ map, states, selected, onToggle, tierFilter = null, se
     }
   };
 
-  const focusSeat = (id: number) => requestAnimationFrame(() => svg.current?.querySelector<SVGGElement>(`[data-seat="${id}"]`)?.focus());
+  // Moves at once when the seat is on screen, so fast typing never acts on the previous seat.
+  const focusSeat = (id: number) => {
+    const move = () => svg.current?.querySelector<SVGGElement>(`[data-seat="${id}"]`)?.focus();
+    move();
+    requestAnimationFrame(move);
+  };
 
   const onHover = (e: PointerEvent) => {
     if (e.pointerType !== 'mouse' || dragged.current) return;

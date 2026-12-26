@@ -26,11 +26,11 @@ test('a session survives a reload and the profile can be renamed', async ({ page
   await customer(page, 'Jordan Blake');
   await page.goto('/account');
   await page.getByRole('tab', { name: 'Profile' }).click();
-  await page.getByLabel('Name').fill('Jo Blake');
+  await page.getByLabel('Name').fill('Sasha Blake');
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('heading', { name: 'Hello, Jo' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Hello, Sasha' })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Hello, Jo' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Hello, Sasha' })).toBeVisible();
 });
 
 test('discovery filters are kept in the address and explain an empty result', async ({ page }) => {

@@ -9,7 +9,7 @@ import { EmptyState, ErrorState, InlineError, Skeleton } from '@/components/stat
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { api, restoreSession } from '@/lib/api';
+import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { BookingSummary } from '@/lib/types';
 import { useTitle } from '@/lib/useTitle';
@@ -67,7 +67,7 @@ function Profile() {
   const [name, setName] = useState(account!.fullName);
   const save = useMutation({
     mutationFn: () => api.rename(name),
-    onSuccess: async () => { await restoreSession(); toast.success('Profile saved'); },
+    onSuccess: () => { toast.success('Profile saved'); },
   });
   return (
     <form className="grid max-w-md gap-5" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>

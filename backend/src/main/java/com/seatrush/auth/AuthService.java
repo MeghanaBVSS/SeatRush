@@ -86,7 +86,12 @@ public class AuthService {
         return tx.call(() -> issue(user, UUID.randomUUID()));
     }
 
-    /** Rotates the token. Presenting an already rotated token means it leaked, so the whole family is revoked. */
+    /**
+     * Rotates the token. Presenting an already rotated token means it leaked, so the whole family is revoked.
+     * The exception is the first few seconds after a rotation: a reload can lose the response that carried the new
+     * cookie, and that must not sign an honest customer out. After a logout the family has no live token, so the
+     * exception never applies.
+     */
     public Session refresh(String token) {
         Session session = tx.call(() -> {
             RefreshToken current = refreshTokens.lockByHash(hash(token)).orElse(null);
@@ -94,6 +99,10 @@ public class AuthService {
                 return null;
             }
             if (current.getRevokedAt() != null) {
+                boolean justRotated = current.getRevokedAt().isAfter(Instant.now().minus(props.auth().refreshReuseLeeway()));
+                if (justRotated && refreshTokens.existsByFamilyIdAndRevokedAtIsNull(current.getFamilyId())) {
+                    return issue(users.findById(current.getUserId()).orElseThrow(), current.getFamilyId());
+                }
                 refreshTokens.revokeFamily(current.getFamilyId(), Instant.now());
                 return null; // commit the revocation, then reject
             }

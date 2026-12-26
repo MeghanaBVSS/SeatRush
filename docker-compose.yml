@@ -88,6 +88,8 @@ services:
       SECURE_COOKIES: ${SECURE_COOKIES:-false} # local compose is plain HTTP; use true behind TLS
       ALLOWED_ORIGINS: http://localhost:${WEB_PORT:-18080}
       HOLD_DURATION: ${HOLD_DURATION:-5m}
+      ADMISSION_TTL: ${ADMISSION_TTL:-10m}
+      MOCK_DELAY: ${MOCK_DELAY:-20s}
       REGISTRATIONS_PER_HOUR: ${REGISTRATIONS_PER_HOUR:-20}
       LOG_FORMAT: ecs
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=65 -XX:+ExitOnOutOfMemoryError
@@ -97,6 +99,7 @@ services:
       kafka: {condition: service_healthy}
     networks: [private, edge]
     mem_limit: ${BACKEND_MEMORY:-1024m}
+    ulimits: {nofile: 16384}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health/readiness | grep -q UP"]
       interval: 5s
@@ -112,7 +115,8 @@ services:
     depends_on:
       backend: {condition: service_healthy}
     networks: [edge]
-    mem_limit: 96m
+    mem_limit: ${WEB_MEMORY:-96m}
+    ulimits: {nofile: 16384}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz | grep -q ok"]
       interval: 10s

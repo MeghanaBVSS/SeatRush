@@ -100,7 +100,11 @@ export const api = {
       adopt(null);
     }
   },
-  rename: (fullName: string) => call<Account>('PATCH', '/auth/me', { fullName }),
+  rename: async (fullName: string) => {
+    const account = await call<Account>('PATCH', '/auth/me', { fullName });
+    listeners.forEach((l) => l(account));
+    return account;
+  },
 
   events: (params: URLSearchParams) => get<EventPage>(`/events?${params}`),
   cities: () => get<string[]>('/events/cities'),

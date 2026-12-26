@@ -14,6 +14,8 @@ interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
     @Query("select t from RefreshToken t where t.tokenHash = :hash")
     Optional<RefreshToken> lockByHash(String hash);
 
+    boolean existsByFamilyIdAndRevokedAtIsNull(UUID familyId);
+
     @Modifying
     @Query("update RefreshToken t set t.revokedAt = :now where t.familyId = :family and t.revokedAt is null")
     void revokeFamily(UUID family, Instant now);
