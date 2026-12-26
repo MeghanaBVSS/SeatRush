@@ -6,28 +6,28 @@
 
 | Customers | 100 | 500 | 1,000 | 2,500 | **5,000** |
 |---|---|---|---|---|---|
-| Most people in line at once | 46 | 445 | 945 | 2,409 | **4,900** |
-| Requests | 1,795 | 9,847 | 23,078 | 33,288 | **70,005** |
-| Requests per second, average | 38 | 216 | 377 | 604 | **1,002** |
-| Latency p50 | 1.9 ms | 1.3 ms | 1.2 ms | 1.2 ms | **1.2 ms** |
-| Latency p95 | 11.3 ms | 4.1 ms | 3.1 ms | 3.3 ms | **3.5 ms** |
-| Latency p99 | 34.2 ms | 9.9 ms | 7.9 ms | 8.1 ms | **7.4 ms** |
-| Slowest request | 248 ms | 247 ms | 261 ms | 245 ms | **245 ms** |
-| Hold request p50 / p95 / p99 | 5 / 10 / 99 ms | 5 / 10 / 16 ms | 5 / 10 / 16 ms | 5 / 10 / 26 ms | **4 / 11 / 14 ms** |
-| Wait in line p50 / p95 / p99 | 3 / 6 / 6 s | 35 / 37 / 37 s | 51 / 53 / 53 s | 39 / 43 / 43 s | **55 / 58 / 58 s** |
+| Most people in line at once | 40 | 445 | 945 | 2,405 | **4,908** |
+| Requests | 1,809 | 20,998 | 18,461 | 29,202 | **67,595** |
+| Requests per second, average | 30 | 225 | 369 | 595 | **997** |
+| Latency p50 | 4.4 ms | 1.5 ms | 1.3 ms | 1.3 ms | **1.2 ms** |
+| Latency p95 | 31.1 ms | 4.8 ms | 4.6 ms | 4.7 ms | **4.3 ms** |
+| Latency p99 | 87.2 ms | 14.0 ms | 12.7 ms | 21.8 ms | **11.1 ms** |
+| Slowest request | 469 ms | 257 ms | 252 ms | 258 ms | **392 ms** |
+| Hold request p50 / p95 / p99 | 10 / 36 / 109 ms | 6 / 15 / 23 ms | 5 / 13 / 29 ms | 6 / 14 / 39 ms | **5 / 14 / 25 ms** |
+| Wait in line p50 / p95 / p99 | 3 / 6 / 15 s | 82 / 84 / 85 s | 39 / 41 / 41 s | 34 / 37 / 38 s | **53 / 56 / 56 s** |
 | **Different seats sold** | 100 | 100 | 100 | 100 | **100** |
 | **Seats sold twice** | 0 | 0 | 0 | 0 | **0** |
 | **Repeated effects** (holds, charges, bookings) | 0 | 0 | 0 | 0 | **0** |
 | **Unexpected errors** | 0 | 0 | 0 | 0 | **0** |
-| Bookings | 73 | 78 | 71 | 66 | **70** |
-| Told that it is sold out | 17 | 416 | 913 | 2,420 | **4,915** |
-| Expected refusals: seat just taken (409) | 232 | 201 | 219 | 265 | **330** |
-| Expected refusals: not admitted (403) | 3 | 12 | 21 | 38 | **107** |
-| Requests sent twice on purpose | 51 | 57 | 54 | 60 | **60** |
-| Declined payments, then paid | 8 | 8 | 7 | 10 | **10** |
-| Holds that expired unpaid | 10 | 6 | 16 | 14 | **15** |
-| Seats from expired holds that were sold later | 11 | 7 | 18 | 17 | **12** |
-| Admitted / most inside at once (limit 40) | 100 / 40 | 141 / 40 | 164 / 40 | 170 / 40 | **214 / 40** |
+| Bookings | 72 | 72 | 71 | 66 | **72** |
+| Told that it is sold out | 12 | 407 | 915 | 2,423 | **4,911** |
+| Expected refusals: seat just taken (409) | 229 | 397 | 327 | 237 | **265** |
+| Expected refusals: not admitted (403) | 3 | 31 | 18 | 48 | **113** |
+| Requests sent twice on purpose | 45 | 60 | 57 | 48 | **72** |
+| Declined payments, then paid | 7 | 6 | 4 | 7 | **15** |
+| Holds that expired unpaid | 16 | 21 | 14 | 11 | **17** |
+| Seats from expired holds that were sold later | 19 | 21 | 19 | 14 | **22** |
+| Admitted / most inside at once (limit 40) | 100 / 40 | 176 / 40 | 145 / 40 | 171 / 40 | **202 / 40** |
 
 Customers equal buyers plus sold-out answers plus abandoned holds in every stage, so nobody was left without an answer.
 
@@ -60,7 +60,7 @@ During the run a monitor reads the server's counters every second and fails the 
 
 | | |
 |---|---|
-| Machine | Cloud container with 4 virtual CPUs (Intel Xeon, 2.3 GHz) and 16 GB of memory, Ubuntu 24.04, Docker 29.1 |
+| Machine | Cloud container with 4 virtual CPUs (Intel Xeon, 2.3 GHz) and 16 GB of memory, Ubuntu 24.04, Docker 29.10 |
 | Load generator | k6 1.4.0 on the same machine |
 | Application | One backend instance (limit 1.5 GB), one nginx, PostgreSQL 17, Redis 7.4, one Kafka broker |
 | Event | 100 seats, 600 admissions a minute, 40 people inside |
@@ -70,7 +70,7 @@ Highest use seen during the 5,000-customer stage, sampled by `docker stats` (100
 
 | Backend | PostgreSQL | Redis | Kafka | nginx |
 |---|---|---|---|---|
-| 91%, 490 MB | 24%, 142 MB | 18%, 8 MB | 172%, 463 MB | 22%, 29 MB |
+| 121%, 534 MB | 27%, 160 MB | 19%, 11 MB | 159%, 482 MB | 21%, 30 MB |
 
 Kafka's peak also appears in the smallest stage. Its health check starts a Java process every ten seconds, which likely explains most of it.
 

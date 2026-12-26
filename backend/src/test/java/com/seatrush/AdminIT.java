@@ -12,8 +12,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -80,8 +80,9 @@ class AdminIT extends IntegrationTest {
             }
         };
         URI uri = URI.create("ws://localhost:" + port + "/ws/events/" + e.getId());
-        try (HttpClient client = HttpClient.newHttpClient()) {
-            WebSocket ws = client.newWebSocketBuilder().header("Origin", "http://localhost:5173").buildAsync(uri, listener).join();
+        HttpClient client = HttpClient.newHttpClient();
+        try {
+            WebSocket ws = client.newWebSocketBuilder().header("Origin", "http://localhost:5173").buildAsync(uri, listener).get(10, TimeUnit.SECONDS);
             long seat = seats(e.getId()).getFirst();
             String reservation = reserve(customer(), e.getId(), List.of(seat), key()).text("id");
             assertThat(messages.poll(5, TimeUnit.SECONDS)).contains("HELD").contains(String.valueOf(seat));
@@ -89,7 +90,9 @@ class AdminIT extends IntegrationTest {
             assertThat(messages.poll(10, TimeUnit.SECONDS)).contains("AVAILABLE");
             ws.abort();
             org.assertj.core.api.Assertions.assertThatThrownBy(() -> client.newWebSocketBuilder().header("Origin", "https://evil.example")
-                    .buildAsync(uri, listener).join()).isInstanceOf(CompletionException.class);
+                    .buildAsync(uri, listener).get(10, TimeUnit.SECONDS)).isInstanceOf(ExecutionException.class);
+        } finally {
+            client.shutdownNow(); // close() would wait for the sockets, also after a failed assertion
         }
     }
 }

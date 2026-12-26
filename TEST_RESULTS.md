@@ -34,7 +34,7 @@ Automated checks find only part of all accessibility problems. No test with a sc
 
 | Found by | Problem | Fix |
 |---|---|---|
-| Integration tests in CI | The application stopped answering on machines with few cores. Polling Kafka consumers ran on virtual threads and pinned every carrier thread | Consumers use platform threads. The full suite was repeated with two carriers, where it had hung before |
+| Integration tests | The application stopped answering on machines with few cores. Polling Kafka consumers ran on virtual threads and pinned every carrier thread | Consumers use platform threads. The full suite was repeated with two carriers, where it had hung before |
 | Browser test | Reloading during a token refresh signed the customer out | Ten seconds of tolerance for the replaced token, with tests for later reuse |
 | Browser test | Fast keyboard input could act on the previous seat | Focus now moves in the same step |
 | axe | The seat legend scrolled on phones but could not be reached by keyboard | The legend wraps |

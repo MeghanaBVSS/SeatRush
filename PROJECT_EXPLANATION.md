@@ -36,7 +36,7 @@ A popular show has 100 seats and 5,000 people who want them at the same moment. 
 ## For a résumé
 
 > **SeatRush, high-concurrency ticket booking platform** (Java 21, Spring Boot, PostgreSQL, Redis, Kafka, React, TypeScript)
-> - Built a reserved-seating platform that sold exactly 100 of 100 seats to 5,000 simulated customers, with no duplicate sale or charge and no unexpected error in 70,005 requests (p95 3.5 ms on a single 4-CPU host).
+> - Built a reserved-seating platform that sold exactly 100 of 100 seats to 5,000 simulated customers, with no duplicate sale or charge and no unexpected error in 67,595 requests (p95 4.3 ms on a single 4-CPU host).
 > - Guaranteed single ownership of seats with ordered row locks, partial unique indexes and idempotent APIs. Redis claims reduce contention and are not needed for correctness.
 > - Designed payment settlement with signed webhooks, reconciliation and automatic refunds, and event delivery with a transactional outbox, Kafka and idempotent consumers.
 > - Covered it with 127 automated tests, including real PostgreSQL, Redis and Kafka containers and accessibility checks on desktop and mobile, running in GitHub Actions.

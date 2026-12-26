@@ -7,7 +7,7 @@
 SeatRush sells reserved seats for live events when far more people want them than there are seats.
 It keeps every seat to exactly one buyer, holds seats for five minutes while people pay, and lets crowds in through a fair waiting room.
 
-**Measured:** 5,000 customers tried to buy 100 seats through the public API. Exactly 100 seats were sold to 70 buyers, with no seat sold twice, no repeated charge and no unexpected error in 70,005 requests. [Full report](docs/PERFORMANCE.md)
+**Measured:** 5,000 customers tried to buy 100 seats through the public API. Exactly 100 seats were sold to 72 buyers, with no seat sold twice, no repeated charge and no unexpected error in 67,595 requests. [Full report](docs/PERFORMANCE.md)
 
 ![Choosing seats on the live map](docs/screenshots/desktop-seats.jpg)
 
