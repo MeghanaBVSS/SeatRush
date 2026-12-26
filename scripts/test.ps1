@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS  Runs the tests that fit on this machine. Without parameters: unit tests of the backend and the frontend.
 .PARAMETER Integration  Also runs the backend tests against real PostgreSQL, Redis and Kafka containers (needs about 4 GB).
-.PARAMETER Browser      Also runs the browser tests against the running site (scripts/start.ps1 first).
+.PARAMETER Browser      Also runs the browser tests against the running site (scripts/start.ps1 -ForTests first).
 #>
 param([switch]$Integration, [switch]$Browser, [switch]$Force)
 . "$PSScriptRoot/common.ps1"

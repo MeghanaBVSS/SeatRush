@@ -9,11 +9,14 @@ import org.apache.kafka.common.header.Header;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.task.SimpleAsyncTaskExecutor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.config.ContainerCustomizer;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.listener.ConcurrentMessageListenerContainer;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
@@ -53,6 +56,17 @@ class KafkaMessaging {
                 (record, ex) -> new TopicPartition(record.topic() + Topics.DLT_SUFFIX, record.partition())), backOff);
         handler.addNotRetryableExceptions(JacksonException.class);
         return handler;
+    }
+
+    /**
+     * Consumers get platform threads. KafkaConsumer.poll blocks inside a synchronized selector, which on Java 21 pins
+     * a virtual thread to its carrier. There is one carrier per core, so three idle consumers would leave a small
+     * machine with none for HTTP requests.
+     */
+    @Bean
+    ContainerCustomizer<Object, Object, ConcurrentMessageListenerContainer<Object, Object>> platformThreadConsumers() {
+        return container -> container.getContainerProperties()
+                .setListenerTaskExecutor(new SimpleAsyncTaskExecutor("kafka-listener-"));
     }
 
     @Component

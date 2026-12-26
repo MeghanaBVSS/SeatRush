@@ -16,12 +16,15 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class MessagingIT extends IntegrationTest {
     @Autowired
     KafkaTemplate<String, String> kafka;
+    @Autowired
+    KafkaListenerEndpointRegistry listeners;
     @Autowired
     Outbox outbox;
     @Autowired
@@ -34,6 +37,14 @@ class MessagingIT extends IntegrationTest {
     @AfterEach
     void restoreTransport() {
         ReflectionTestUtils.setField(relay, "transport", transport);
+    }
+
+    /** On Java 21 a polling consumer pins its carrier, so consumers on virtual threads can starve HTTP requests. */
+    @Test
+    void consumersDoNotRunOnVirtualThreads() {
+        assertThat(listeners.getListenerContainers()).hasSize(3).allSatisfy(container ->
+                assertThat(CompletableFuture.supplyAsync(() -> Thread.currentThread().isVirtual(),
+                        container.getContainerProperties().getListenerTaskExecutor()).join()).isFalse());
     }
 
     @Test

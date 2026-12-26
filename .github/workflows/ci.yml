@@ -87,8 +87,7 @@ jobs:
         with: { context: frontend, load: true, tags: "seatrush-web:local", cache-from: "type=gha,scope=web", cache-to: "type=gha,scope=web,mode=max" }
       - name: Start the stack with the same script that developers use
         shell: pwsh
-        env: { REGISTRATIONS_PER_HOUR: 1000 }
-        run: ./scripts/start.ps1 -NoBuild
+        run: ./scripts/start.ps1 -NoBuild -ForTests
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - name: Browser tests on desktop and mobile, with accessibility checks
