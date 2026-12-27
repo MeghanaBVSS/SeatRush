@@ -72,7 +72,7 @@ public class SettlementService {
                 boolean failed = s.outcome() == Outcome.FAILED;
                 payment.moveTo(failed ? Payment.Status.FAILED : Payment.Status.CANCELLED, s.reason());
                 if (failed) {
-                    publish("PaymentFailed", payment, Map.of("reason", String.valueOf(s.reason())));
+                    publish("PaymentFailed", reservation, payment, Map.of("reason", String.valueOf(s.reason())));
                 }
                 return true;
             }
@@ -109,21 +109,21 @@ public class SettlementService {
             payment.moveTo(Payment.Status.SUCCEEDED, null);
             payments.saveAndFlush(payment);
             Booking booking = bookings.confirm(reservation);
-            publish("PaymentCompleted", payment, Map.of("bookingId", booking.getId(), "reference", booking.getReference()));
+            publish("PaymentCompleted", reservation, payment, Map.of("bookingId", booking.getId(), "reference", booking.getReference()));
         } else {
             // Compensation: the money is real but the seats are gone, so give it back.
             log.warn("Compensating payment {}: {}", payment.getId(), problem);
             payment.moveTo(Payment.Status.REFUND_PENDING, problem);
             payments.saveAndFlush(payment);
             refunds.create(payment, null, s.amountCents(), problem);
-            publish("PaymentCompensated", payment, Map.of("reason", problem));
+            publish("PaymentCompensated", reservation, payment, Map.of("reason", problem));
         }
         return true;
     }
 
-    private void publish(String type, Payment p, Map<String, Object> extra) {
+    private void publish(String type, Reservation r, Payment p, Map<String, Object> extra) {
         Map<String, Object> data = new HashMap<>(Map.of("paymentId", p.getId(), "reservationId", p.getReservationId(),
-                "userId", p.getUserId(), "amountCents", p.getAmountCents(), "provider", p.getProvider()));
+                "eventId", r.getEventId(), "userId", p.getUserId(), "amountCents", p.getAmountCents(), "provider", p.getProvider()));
         data.putAll(extra);
         outbox.append(Topics.PAYMENTS, p.getId().toString(), type, data);
     }

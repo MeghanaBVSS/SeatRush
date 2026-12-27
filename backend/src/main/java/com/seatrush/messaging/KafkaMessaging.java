@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.task.SimpleAsyncTaskExecutor;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.config.ContainerCustomizer;
 import org.springframework.kafka.config.TopicBuilder;
@@ -46,7 +47,8 @@ class KafkaMessaging {
         return (topic, key, payload) -> kafka.send(topic, key, payload).thenApply(result -> null);
     }
 
-    /** Three retries with backoff, then the dead-letter topic. Unparseable messages skip the retries. */
+    /** Three retries with backoff, then the dead-letter topic. A retry blocks the messages behind it, so failures that cannot
+     *  heal skip the retries: unreadable messages, and ones that refer to something that does not exist. */
     @Bean
     DefaultErrorHandler kafkaErrorHandler(KafkaTemplate<String, String> kafka) {
         ExponentialBackOffWithMaxRetries backOff = new ExponentialBackOffWithMaxRetries(3);
@@ -54,7 +56,7 @@ class KafkaMessaging {
         backOff.setMultiplier(3);
         DefaultErrorHandler handler = new DefaultErrorHandler(new DeadLetterPublishingRecoverer(kafka,
                 (record, ex) -> new TopicPartition(record.topic() + Topics.DLT_SUFFIX, record.partition())), backOff);
-        handler.addNotRetryableExceptions(JacksonException.class);
+        handler.addNotRetryableExceptions(JacksonException.class, DataIntegrityViolationException.class);
         return handler;
     }
 

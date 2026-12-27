@@ -37,31 +37,33 @@ public class AnalyticsService {
 
     public Overview overview() {
         Totals totals = jdbc.sql("""
-                SELECT (SELECT coalesce(sum(total_cents), 0) FROM bookings WHERE status = 'CONFIRMED') AS revenue_cents,
+                SELECT (SELECT coalesce(sum(total_cents), 0) FROM bookings WHERE event_id NOT IN (SELECT id FROM events WHERE lab) AND status = 'CONFIRMED') AS revenue_cents,
                        (SELECT coalesce(sum(amount_cents), 0) FROM refunds WHERE status = 'COMPLETED') AS refunded_cents,
-                       (SELECT count(*) FROM bookings WHERE status = 'CONFIRMED') AS confirmed_bookings,
-                       (SELECT count(*) FROM bookings WHERE status <> 'CONFIRMED') AS cancelled_bookings,
-                       (SELECT count(*) FROM event_seats WHERE status = 'BOOKED') AS seats_sold,
-                       (SELECT count(*) FROM event_seats WHERE status <> 'BLOCKED') AS seats_total,
-                       (SELECT count(*) FROM reservations WHERE status = 'ACTIVE') AS active_holds,
-                       (SELECT count(*) FROM event_seats WHERE status = 'HELD') AS held_seats,
-                       (SELECT count(*) FROM payments WHERE status = 'FAILED' AND updated_at > now() - interval '24 hours') AS payment_failures24h,
-                       (SELECT count(*) FROM bookings WHERE created_at > now() - interval '1 hour') AS bookings_last_hour,
+                       (SELECT count(*) FROM bookings WHERE event_id NOT IN (SELECT id FROM events WHERE lab) AND status = 'CONFIRMED') AS confirmed_bookings,
+                       (SELECT count(*) FROM bookings WHERE event_id NOT IN (SELECT id FROM events WHERE lab) AND status <> 'CONFIRMED') AS cancelled_bookings,
+                       (SELECT count(*) FROM event_seats WHERE event_id NOT IN (SELECT id FROM events WHERE lab) AND status = 'BOOKED') AS seats_sold,
+                       (SELECT count(*) FROM event_seats WHERE event_id NOT IN (SELECT id FROM events WHERE lab) AND status <> 'BLOCKED') AS seats_total,
+                       (SELECT count(*) FROM reservations WHERE event_id NOT IN (SELECT id FROM events WHERE lab) AND status = 'ACTIVE') AS active_holds,
+                       (SELECT count(*) FROM event_seats WHERE event_id NOT IN (SELECT id FROM events WHERE lab) AND status = 'HELD') AS held_seats,
+                       (SELECT count(*) FROM payments WHERE status = 'FAILED' AND updated_at > now() - interval '24 hours'
+                           AND reservation_id NOT IN (SELECT r.id FROM reservations r JOIN events e ON e.id = r.event_id WHERE e.lab)) AS payment_failures24h,
+                       (SELECT count(*) FROM bookings WHERE event_id NOT IN (SELECT id FROM events WHERE lab) AND created_at > now() - interval '1 hour') AS bookings_last_hour,
                        (SELECT count(*) FROM refunds WHERE status = 'PENDING') AS pending_refunds,
                        (SELECT count(*) FROM refunds WHERE status = 'FAILED') AS failed_refunds,
                        (SELECT count(*) FROM outbox_events WHERE published_at IS NULL) AS outbox_backlog,
                        (SELECT count(*) FROM dead_letters WHERE resolution IS NULL) AS dead_letters""").query(Totals.class).single();
         List<DayPoint> daily = jdbc.sql("""
                 SELECT to_char(d, 'YYYY-MM-DD') AS day,
-                       coalesce((SELECT sum(total_cents) FROM bookings b WHERE b.created_at >= d AND b.created_at < d + interval '1 day' AND b.status = 'CONFIRMED'), 0) AS revenue_cents,
-                       (SELECT count(*) FROM bookings b WHERE b.created_at >= d AND b.created_at < d + interval '1 day') AS bookings,
+                       coalesce((SELECT sum(total_cents) FROM bookings b WHERE b.event_id NOT IN (SELECT id FROM events WHERE lab) AND b.created_at >= d AND b.created_at < d + interval '1 day' AND b.status = 'CONFIRMED'), 0) AS revenue_cents,
+                       (SELECT count(*) FROM bookings b WHERE b.event_id NOT IN (SELECT id FROM events WHERE lab) AND b.created_at >= d AND b.created_at < d + interval '1 day') AS bookings,
                        (SELECT count(*) FROM bookings b WHERE b.cancelled_at >= d AND b.cancelled_at < d + interval '1 day') AS cancellations
                 FROM generate_series(date_trunc('day', now()) - interval '13 days', date_trunc('day', now()), interval '1 day') d
                 ORDER BY d""").query(DayPoint.class).list();
         List<MinutePoint> live = jdbc.sql("""
                 SELECT m AS minute,
-                       (SELECT count(*) FROM bookings b WHERE b.created_at >= m AND b.created_at < m + interval '1 minute') AS bookings,
-                       (SELECT count(*) FROM payments p WHERE p.status = 'FAILED' AND p.updated_at >= m AND p.updated_at < m + interval '1 minute') AS failures
+                       (SELECT count(*) FROM bookings b WHERE b.event_id NOT IN (SELECT id FROM events WHERE lab) AND b.created_at >= m AND b.created_at < m + interval '1 minute') AS bookings,
+                       (SELECT count(*) FROM payments p WHERE p.status = 'FAILED' AND p.updated_at >= m AND p.updated_at < m + interval '1 minute'
+                           AND p.reservation_id NOT IN (SELECT r.id FROM reservations r JOIN events e ON e.id = r.event_id WHERE e.lab)) AS failures
                 FROM generate_series(date_trunc('minute', now()) - interval '29 minutes', date_trunc('minute', now()), interval '1 minute') m
                 ORDER BY m""").query(MinutePoint.class).list();
         List<Occupancy> occupancy = jdbc.sql("""
@@ -70,7 +72,7 @@ public class AnalyticsService {
                 FROM events e CROSS JOIN LATERAL (
                     SELECT count(*) FILTER (WHERE status = 'BOOKED') AS sold, count(*) FILTER (WHERE status = 'HELD') AS held,
                            count(*) FILTER (WHERE status <> 'BLOCKED') AS total FROM event_seats x WHERE x.event_id = e.id) s
-                WHERE e.status IN ('ON_SALE', 'PAUSED') AND e.starts_at > now()
+                WHERE e.status IN ('ON_SALE', 'PAUSED') AND NOT e.lab AND e.starts_at > now()
                 ORDER BY s.sold::numeric / greatest(s.total, 1) DESC, e.title LIMIT 12""").query(Occupancy.class).list();
         return new Overview(Instant.now(), totals, daily, live, occupancy, waitingRoom.stats());
     }

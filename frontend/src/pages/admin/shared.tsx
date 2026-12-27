@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-export const LIME = '#5f7f12';
-export const RED = '#d1495b';
+/** Categorical colours in fixed order, checked for colour-blind readers against the panel background. */
+export const LIME = '#739a10';
+export const BLUE = '#4a63d0';
+export const RED = '#b0175f';
 export const axis = { tick: { fill: '#5a5a4f', fontSize: 12 }, tickLine: false, axisLine: false } as const;
 export const shortDay = (iso: string) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(iso));
 export const minute = (iso: string) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(iso));

@@ -83,6 +83,7 @@ services:
       STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       SEED_DEMO: ${SEED_DEMO:-true}
+      LAB_ENABLED: ${LAB_ENABLED:-true} # load experiments from the admin pages; the application default is off
       DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-}
       DEMO_CUSTOMER_PASSWORD: ${DEMO_CUSTOMER_PASSWORD:-}
       SECURE_COOKIES: ${SECURE_COOKIES:-false} # local compose is plain HTTP; use true behind TLS

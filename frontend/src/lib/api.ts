@@ -1,7 +1,7 @@
 import type {
   Account, AdminEvent, AuditEntry, Availability, BookingDetail, BookingSummary, EventDetail, EventInput, EventPage, EventCard, GateEvent,
   Notification, Overview, PaymentConfig, PaymentStarted, PaymentView, QueueStatus, ReceivedTicket, Reservation, Scan, ScanLog, SeatMap, SeatOption,
-  Session, TicketCheck, TransferOffer, TransferPreview, Venue, FlashSale, Insight,
+  Session, TicketCheck, TransferOffer, TransferPreview, Venue, FlashSale, Insight, LabConfig, LabRun, LabSample,
   ReliabilityReport, Staff, VenuePlan, VenuePreview,
 } from './types';
 
@@ -196,6 +196,10 @@ export const api = {
     insight: (id: string) => get<Insight>(`/admin/events/${id}/insight`),
     reliability: () => get<ReliabilityReport>('/admin/reliability'),
     retryOutbox: () => post<{ moved: number }>('/admin/outbox/retry'),
+    lab: () => get<{ enabled: boolean; limits: { maxUsers: number; maxSeats: number; maxSeconds: number }; runs: LabRun[] }>('/admin/lab'),
+    startLab: (config: LabConfig) => post<{ id: string }>('/admin/lab/runs', config),
+    labRun: (id: string, received: number) => get<{ run: LabRun; samples: LabSample[] }>(`/admin/lab/runs/${id}?received=${received}`),
+    stopLab: (id: string) => post<void>(`/admin/lab/runs/${id}/stop`),
     settleLetter: (id: number, how: 'replay' | 'discard') => post<void>(`/admin/dead-letters/${id}/${how}`),
   },
 };

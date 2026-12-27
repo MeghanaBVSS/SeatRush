@@ -116,6 +116,25 @@ export interface ReliabilityReport {
   stuck: { id: string; topic: string; type: string; attempts: number; lastError: string; createdAt: string; nextAttemptAt: string }[];
   deadLetters: { id: number; topic: string; consumer?: string; payload: string; error: string; receivedAt: string; resolution?: string; resolvedAt?: string }[];
 }
+export type LabFault = 'REDIS_DOWN' | 'BROKER_DOWN';
+export interface LabConfig {
+  users: number; seats: number; arrivalSeconds: number; waitingRoom: boolean; declinePercent: number; latePaymentPercent: number; abandonPercent: number;
+  duplicatePercent: number; faults: LabFault[]; faultAfterSeconds: number; faultSeconds: number;
+}
+export interface LabLatency { p50: number; p95: number; p99: number; max: number; count: number }
+export interface LabResult {
+  seconds: number; requests: number; requestsPerSecond: number; peakRequestsPerSecond: number;
+  latency: Record<'all' | 'hold' | 'purchase' | 'queue', LabLatency>; counts: Record<string, number>; errors: Record<string, number>;
+  invariants: Record<string, number>; seats: { sold: number; held: number; available: number }; faultApplied: boolean; peakOutbox: number; outboxRecoveryMs?: number;
+}
+export interface LabRun {
+  id: string; status: 'RUNNING' | 'PASSED' | 'FAILED' | 'STOPPED' | 'BROKEN'; startedAt: string; finishedAt?: string; note?: string; config: LabConfig;
+  environment: { processors: number; heapMb: number; java: number; messaging: string; databaseConnections: number }; result?: LabResult;
+}
+export interface LabSample {
+  ms: number; phase: string; customers: number; inLine: number; requestsPerSecond: number; p50: number; p95: number; p99: number; requests: number;
+  sold: number; held: number; available: number; conflicts: number; errors: number; declined: number; paymentsOpen: number; outbox: number; unhandled: number; fault: boolean;
+}
 export interface EventInput {
   title: string; tagline: string; description: string; category: Category; startsAt: string; doorsAt: string; durationMinutes: number;
   ageLimit: string; imageKey: string; featured: boolean; waitingRoom: boolean; admissionRatePerMin: number; maxActiveSessions: number;

@@ -97,6 +97,9 @@ seatrush:
   messaging:
     # "kafka" in every real deployment; "in-process" is the low-memory local profile.
     transport: ${MESSAGING_TRANSPORT:kafka}
+  lab:
+    # Generates load against this very instance. For local, test and staging environments only; needs the mock provider.
+    enabled: ${LAB_ENABLED:false}
   seed:
     enabled: ${SEED_DEMO:false}
     admin-password: ${DEMO_ADMIN_PASSWORD:}

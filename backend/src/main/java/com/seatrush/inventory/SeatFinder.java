@@ -1,5 +1,6 @@
 package com.seatrush.inventory;
 
+import com.seatrush.common.ShortCache;
 import com.seatrush.events.Event;
 import com.seatrush.events.EventService;
 import java.util.ArrayList;
@@ -9,7 +10,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.ToDoubleFunction;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -38,7 +38,6 @@ public class SeatFinder {
             return seats.stream().mapToDouble(Free::y).average().orElse(0);
         }
     }
-    private record Cached(long at, List<Free> seats) {}
     private record Stage(double stageX, double stageY) {}
 
     private static final long CACHE_MS = 1_000;
@@ -48,23 +47,22 @@ public class SeatFinder {
 
     private final JdbcClient jdbc;
     private final EventService events;
-    private final Map<UUID, Cached> cache = new ConcurrentHashMap<>();
+    private final ShortCache<UUID, List<Free>> cache = new ShortCache<>(CACHE_MS, this::load);
 
     public List<Option> find(UUID eventId, Request request) {
         Event event = events.requireOnSale(eventId);
         Stage stage = jdbc.sql("SELECT stage_x, stage_y FROM venues WHERE id = ?").param(event.getVenueId()).query(Stage.class).single();
-        return options(free(eventId), stage.stageX(), stage.stageY(), new Request(Math.min(request.party(), event.getMaxSeatsPerOrder()),
+        return options(cache.get(eventId), stage.stageX(), stage.stageY(), new Request(Math.min(request.party(), event.getMaxSeatsPerOrder()),
                 request.maxTotalCents(), request.tierRank(), request.accessible()));
     }
 
-    private List<Free> free(UUID eventId) {
-        return cache.compute(eventId, (id, c) -> c != null && System.currentTimeMillis() - c.at() < CACHE_MS ? c
-                : new Cached(System.currentTimeMillis(), jdbc.sql("""
-                        SELECT es.id, s.name AS section, vs.row_label AS row, vs.seat_number AS number, vs.x, vs.y, vs.accessible,
-                               tier_price(t.id, t.price_cents) AS price_cents, t.price_rank AS tier_rank
-                        FROM event_seats es JOIN venue_seats vs ON vs.id = es.venue_seat_id JOIN venue_sections s ON s.id = vs.section_id
-                        JOIN price_tiers t ON t.id = es.tier_id WHERE es.event_id = ? AND es.status = 'AVAILABLE'""")
-                        .param(id).query(Free.class).list())).seats();
+    private List<Free> load(UUID eventId) {
+        return jdbc.sql("""
+                SELECT es.id, s.name AS section, vs.row_label AS row, vs.seat_number AS number, vs.x, vs.y, vs.accessible,
+                       tier_price(t.id, t.price_cents) AS price_cents, t.price_rank AS tier_rank
+                FROM event_seats es JOIN venue_seats vs ON vs.id = es.venue_seat_id JOIN venue_sections s ON s.id = vs.section_id
+                JOIN price_tiers t ON t.id = es.tier_id WHERE es.event_id = ? AND es.status = 'AVAILABLE'""")
+                .param(eventId).query(Free.class).list();
     }
 
     static List<Option> options(List<Free> all, double stageX, double stageY, Request q) {

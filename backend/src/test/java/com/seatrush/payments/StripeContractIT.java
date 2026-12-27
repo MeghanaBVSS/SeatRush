@@ -25,7 +25,7 @@ class StripeContractIT {
     void requestsAreAcceptedByTheStripeApiSpecification() {
         StripePaymentProvider provider = new StripePaymentProvider(new SeatRushProperties(null, null, null, null, null,
                 new SeatRushProperties.Payments("stripe", null, Duration.ZERO, "sk_test_123", "pk_test_123", "whsec_test",
-                        "http://" + STRIPE.getHost() + ":" + STRIPE.getMappedPort(12111), Duration.ZERO), null, null, null), new Breakers(new SimpleMeterRegistry()));
+                        "http://" + STRIPE.getHost() + ":" + STRIPE.getMappedPort(12111), Duration.ZERO), null, null, null, null), new Breakers(new SimpleMeterRegistry()));
         UUID id = UUID.randomUUID();
         PaymentProvider.Intent intent = provider.createIntent(id, 4200, "usd", "Test");
         assertThat(intent.ref()).startsWith("pi_");

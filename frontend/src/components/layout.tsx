@@ -161,6 +161,7 @@ export function AdminLayout() {
           <NavLink end to="/admin" className={tab}>Overview</NavLink>
           <NavLink to="/admin/events" className={tab}>Events</NavLink>
           <NavLink to="/admin/venues" className={tab}>Venues</NavLink>
+          <NavLink to="/admin/lab" className={tab}>Lab</NavLink>
           <NavLink to="/admin/reliability" className={tab}>Reliability</NavLink>
           <NavLink to="/admin/history" className={tab}>History</NavLink>
         </nav>

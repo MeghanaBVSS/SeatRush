@@ -26,7 +26,7 @@ class StripePaymentProviderTest {
 
     static StripePaymentProvider provider(String key) {
         return new StripePaymentProvider(new SeatRushProperties(null, null, null, null, null,
-                new SeatRushProperties.Payments("stripe", null, Duration.ZERO, key, "pk_test_unit", SECRET, "", Duration.ZERO), null, null, null), new Breakers(new SimpleMeterRegistry()));
+                new SeatRushProperties.Payments("stripe", null, Duration.ZERO, key, "pk_test_unit", SECRET, "", Duration.ZERO), null, null, null, null), new Breakers(new SimpleMeterRegistry()));
     }
 
     /** Port 1 refuses connections, which is what a provider outage looks like from here. */
@@ -35,7 +35,7 @@ class StripePaymentProviderTest {
         Breakers breakers = new Breakers(new SimpleMeterRegistry());
         StripePaymentProvider provider = new StripePaymentProvider(new SeatRushProperties(null, null, null, null, null,
                 new SeatRushProperties.Payments("stripe", null, Duration.ZERO, "sk_test_unit", "pk_test_unit", SECRET, "http://127.0.0.1:1", Duration.ZERO),
-                null, null, null), breakers);
+                null, null, null, null), breakers);
         for (int i = 0; i < 5; i++) {
             assertThatThrownBy(() -> provider.fetch(UUID.randomUUID(), "pi_x")).isInstanceOf(PaymentProviderException.class);
         }

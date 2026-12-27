@@ -22,7 +22,7 @@ public class VenueService {
         return jdbc.sql("""
                 SELECT v.id, v.name, v.city, v.address, v.time_zone, v.layout,
                        (SELECT count(*) FROM venue_seats s JOIN venue_sections x ON x.id = s.section_id WHERE x.venue_id = v.id) AS seats
-                FROM venues v ORDER BY v.name""").query(Venue.class).list();
+                FROM venues v WHERE v.layout <> 'LAB' ORDER BY v.name""").query(Venue.class).list();
     }
 
     public UUID create(String name, String city, String address, ZoneId zone, VenueLayout.Kind kind) {

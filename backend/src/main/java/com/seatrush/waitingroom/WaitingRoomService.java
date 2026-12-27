@@ -146,6 +146,11 @@ public class WaitingRoomService {
         return n == null ? 0 : n;
     }
 
+    /** Drops everything Redis knows about an event that no longer exists. */
+    public void forget(UUID eventId) {
+        redis.delete(keys(eventId));
+    }
+
     public List<Stats> stats() {
         return events.withActiveWaitingRoom().stream().map(this::stats).toList();
     }

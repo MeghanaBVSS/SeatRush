@@ -1,6 +1,7 @@
 package com.seatrush.inventory;
 
 import com.seatrush.common.ApiException;
+import com.seatrush.common.ShortCache;
 import com.seatrush.events.Event;
 import com.seatrush.events.EventService;
 import com.seatrush.events.EventStatus;
@@ -10,7 +11,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -35,13 +35,11 @@ public class SeatMapService {
 
     private record StatusRow(long id, String status) {}
 
-    private record Cached(long at, Availability value) {}
-
     private static final long AVAILABILITY_TTL_MS = 500;
 
     private final JdbcClient jdbc;
     private final EventService events;
-    private final Map<UUID, Cached> availabilityCache = new ConcurrentHashMap<>();
+    private final ShortCache<UUID, Availability> availabilityCache = new ShortCache<>(AVAILABILITY_TTL_MS, this::load);
 
     public SeatMap map(UUID eventId) {
         Event event = events.require(eventId);
@@ -74,14 +72,7 @@ public class SeatMapService {
 
     /** Cached for half a second per event, so a rush of viewers costs PostgreSQL about two queries a second. */
     public Availability availability(UUID eventId) {
-        long now = System.currentTimeMillis();
-        Cached cached = availabilityCache.get(eventId);
-        if (cached != null && now - cached.at() < AVAILABILITY_TTL_MS) {
-            return cached.value();
-        }
-        return availabilityCache.compute(eventId, (id, c) ->
-                c != null && System.currentTimeMillis() - c.at() < AVAILABILITY_TTL_MS
-                        ? c : new Cached(System.currentTimeMillis(), load(id))).value();
+        return availabilityCache.get(eventId);
     }
 
     private Availability load(UUID eventId) {
