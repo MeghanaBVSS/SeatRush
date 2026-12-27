@@ -28,7 +28,7 @@ public record SeatRushProperties(
                            String stripePublishableKey, String stripeWebhookSecret, String stripeApiBase,
                            Duration reconcileAfter) {}
 
-    public record Bookings(String ticketSecret, Duration cancellationCutoff) {}
+    public record Bookings(String ticketSecret, Duration cancellationCutoff, Duration gateOpensBefore, Duration transferTtl) {}
 
     public record Messaging(String transport) {}
 

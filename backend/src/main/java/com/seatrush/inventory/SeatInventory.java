@@ -29,7 +29,7 @@ public class SeatInventory {
     /** Locks the seats and checks they are all free. All or nothing. */
     public List<PricedSeat> lockAvailable(UUID eventId, List<Long> seatIds) {
         List<LockedSeat> seats = jdbc.sql("""
-                SELECT s.id, s.status, t.price_cents FROM event_seats s JOIN price_tiers t ON t.id = s.tier_id
+                SELECT s.id, s.status, tier_price(t.id, t.price_cents) AS price_cents FROM event_seats s JOIN price_tiers t ON t.id = s.tier_id
                 WHERE s.event_id = :event AND s.id IN (:ids) ORDER BY s.id FOR UPDATE OF s""")
                 .param("event", eventId).param("ids", seatIds).query(LockedSeat.class).list();
         if (seats.size() != seatIds.size()) {
@@ -81,6 +81,12 @@ public class SeatInventory {
                 WHERE booking_id = ? AND status = 'BOOKED' RETURNING id""")
                 .param(bookingId).query(Long.class).list();
         events.publishEvent(new SeatsChanged(eventId, ids, SeatStatus.AVAILABLE));
+    }
+
+    /** Admin: moves unsold seats to another price zone. Held and sold seats keep the price they were quoted. */
+    public int rezone(UUID eventId, List<Long> seatIds, UUID tierId) {
+        return jdbc.sql("UPDATE event_seats SET tier_id = :tier WHERE event_id = :event AND id IN (:ids) AND status IN ('AVAILABLE', 'BLOCKED')")
+                .param("tier", tierId).param("event", eventId).param("ids", seatIds).update();
     }
 
     /** Admin: take seats off sale or put them back. Held and sold seats are left alone. */

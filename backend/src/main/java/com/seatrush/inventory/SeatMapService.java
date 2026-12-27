@@ -55,7 +55,7 @@ public class SeatMapService {
         VenueRow v = jdbc.sql("SELECT view_width, view_height, stage_path, stage_label, stage_x, stage_y FROM venues WHERE id = ?")
                 .param(event.getVenueId()).query(VenueRow.class).single();
         List<Section> sections = jdbc.sql("""
-                SELECT s.code, s.name, max(t.price_rank) AS tier_rank, s.outline, s.label_x, s.label_y
+                SELECT s.code, s.name, mode() WITHIN GROUP (ORDER BY t.price_rank) AS tier_rank, s.outline, s.label_x, s.label_y
                 FROM venue_sections s
                 JOIN venue_seats vs ON vs.section_id = s.id
                 JOIN event_seats es ON es.venue_seat_id = vs.id AND es.event_id = :event

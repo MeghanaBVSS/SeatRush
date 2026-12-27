@@ -24,7 +24,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/reservations")
 @RequiredArgsConstructor
 class ReservationController {
-    record CreateRequest(@NotNull UUID eventId, @NotNull @Size(min = 1, max = 10) List<@NotNull Long> seatIds) {}
+    record CreateRequest(@NotNull UUID eventId, @NotNull @Size(min = 1, max = 10) List<@NotNull Long> seatIds,
+                         Integer expectedTotalCents) {}
 
     private final ReservationService reservations;
 
@@ -33,7 +34,7 @@ class ReservationController {
     ReservationService.View create(@Valid @RequestBody CreateRequest body,
                                    @RequestHeader("Idempotency-Key") @Size(min = 8, max = 100) String key,
                                    @RequestHeader(name = "X-Admission-Token", required = false) String admission) {
-        return reservations.create(CurrentUser.id(), body.eventId(), body.seatIds(), key, admission);
+        return reservations.create(CurrentUser.id(), body.eventId(), body.seatIds(), key, admission, body.expectedTotalCents());
     }
 
     @GetMapping("/{id}")

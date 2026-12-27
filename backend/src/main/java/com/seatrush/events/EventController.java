@@ -27,10 +27,12 @@ class EventController {
                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
                            @RequestParam(required = false) Integer maxPriceCents,
                            @RequestParam(required = false) Boolean featured,
+                           @RequestParam(required = false) Boolean flash,
+                           @RequestParam(required = false) @Min(1) @Max(10) Integer seats,
                            @RequestParam(defaultValue = "date") String sort,
                            @RequestParam(defaultValue = "0") @Min(0) @Max(1000) int page,
                            @RequestParam(defaultValue = "12") @Min(1) @Max(48) int size) {
-        return events.search(new EventService.Filter(q, category, city, from, to, maxPriceCents, featured, sort, page, size));
+        return events.search(new EventService.Filter(q, category, city, from, to, maxPriceCents, featured, flash, seats, null, sort, page, size));
     }
 
     @GetMapping("/cities")

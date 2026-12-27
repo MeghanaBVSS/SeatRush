@@ -43,6 +43,8 @@ public class Event {
     private int admissionRatePerMin;
     private int maxActiveSessions;
     private int maxSeatsPerOrder;
+    /** Created by the Engineering Lab. Hidden from customers and left out of business numbers. */
+    private boolean lab;
     private Instant createdAt;
     private Instant updatedAt;
     @Version

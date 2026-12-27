@@ -1,7 +1,6 @@
 package com.seatrush.bookings;
 
 import com.seatrush.common.ApiException;
-import com.seatrush.common.Hmac;
 import com.seatrush.common.SeatRushProperties;
 import com.seatrush.common.TxRunner;
 import com.seatrush.events.Event;
@@ -28,11 +27,18 @@ public class BookingService {
                           UUID eventId, String eventSlug, String eventTitle, String imageKey, Instant startsAt, Instant doorsAt,
                           String venueName, String city, String timeZone, String venueAddress, int seatCount, String refundStatus) {}
 
-    public record Ticket(UUID id, String section, String row, int number, String tier, int priceCents, String code) {}
+    public record Occasion(String reference, String eventSlug, String eventTitle, String imageKey, Instant startsAt, Instant doorsAt,
+                           String venueName, String city, String timeZone, String venueAddress) {}
+    public record Received(Ticket ticket, Occasion event) {}
+
+    /** {@code state} is VALID, USED, TRANSFERRED or CANCELLED. Only the holder of a VALID ticket gets its code. */
+    public record Ticket(UUID id, String section, String row, int number, String tier, Integer priceCents, String state, String code,
+                         String transferTo, Instant checkedInAt) {}
 
     public record Detail(Summary booking, boolean cancellable, Instant cancellableUntil, List<Ticket> tickets) {}
 
-    private record TicketRow(UUID id, String section, String row, int number, String tier, int priceCents) {}
+    private record TicketRow(UUID id, String section, String row, int number, String tier, int priceCents, boolean active, int codeVersion,
+                             UUID holder, Instant checkedInAt, String offeredTo, String holderEmail) {}
 
     /** No 0/O or 1/I, because people read references aloud. */
     private static final String ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -53,6 +59,7 @@ public class BookingService {
     private final Outbox outbox;
     private final JdbcClient jdbc;
     private final TxRunner tx;
+    private final TicketCodes codes;
     private final SeatRushProperties props;
 
     /**
@@ -88,6 +95,12 @@ public class BookingService {
             if (!Instant.now().isBefore(cutoff(events.require(b.getEventId()).getStartsAt()))) {
                 throw ApiException.conflict("TOO_LATE_TO_CANCEL", "Bookings can be cancelled until "
                         + props.bookings().cancellationCutoff().toHours() + " hours before the event");
+            }
+            // Locks the tickets, so a transfer or a scan cannot happen between this check and the cancellation.
+            boolean bound = jdbc.sql("SELECT holder_id IS NOT NULL OR checked_in_at IS NOT NULL FROM booking_seats WHERE booking_id = ? ORDER BY id FOR UPDATE")
+                    .param(bookingId).query(Boolean.class).list().contains(true);
+            if (bound) {
+                throw ApiException.conflict("TICKETS_IN_USE", "A ticket from this booking was transferred or already used, so it cannot be cancelled");
             }
             cancelLocked(b, "Cancelled by customer");
         });
@@ -136,24 +149,52 @@ public class BookingService {
     public Detail detail(UUID userId, UUID bookingId) {
         Summary s = jdbc.sql(SUMMARY + " WHERE b.id = ? AND b.user_id = ?").params(bookingId, userId)
                 .query(Summary.class).optional().orElseThrow(() -> ApiException.notFound("Booking"));
-        List<Ticket> tickets = jdbc.sql("""
-                SELECT bs.id, sec.name AS section, vs.row_label AS row, vs.seat_number AS number, t.name AS tier, bs.price_cents
+        List<Ticket> tickets = tickets("bs.booking_id = ?", bookingId, userId);
+        Instant until = cutoff(s.startsAt());
+        boolean untouched = tickets.stream().allMatch(t -> t.state().equals("VALID"));
+        return new Detail(s, s.status().equals("CONFIRMED") && untouched && Instant.now().isBefore(until), until, tickets);
+    }
+
+    /** Tickets that somebody else bought and passed on to this customer. */
+    public List<Received> received(UUID userId) {
+        return jdbc.sql("""
+                SELECT bs.id FROM booking_seats bs JOIN bookings b ON b.id = bs.booking_id JOIN events e ON e.id = b.event_id
+                WHERE bs.holder_id = ? ORDER BY e.starts_at DESC, bs.id LIMIT 200""").param(userId).query(UUID.class).list().stream()
+                .map(id -> held(userId, id)).toList();
+    }
+
+    /** One ticket with its event, for the person who holds it. What the buyer paid stays with the buyer. */
+    public Received held(UUID userId, UUID ticketId) {
+        Occasion occasion = jdbc.sql("""
+                SELECT b.reference, e.slug AS event_slug, e.title AS event_title, e.image_key, e.starts_at, e.doors_at,
+                       v.name AS venue_name, v.city, v.time_zone, v.address AS venue_address
+                FROM booking_seats bs JOIN bookings b ON b.id = bs.booking_id JOIN events e ON e.id = b.event_id JOIN venues v ON v.id = e.venue_id
+                WHERE bs.id = ? AND coalesce(bs.holder_id, b.user_id) = ?""").params(ticketId, userId).query(Occasion.class).optional()
+                .orElseThrow(() -> ApiException.notFound("Ticket"));
+        Ticket t = tickets("bs.id = ?", ticketId, userId).getFirst();
+        return new Received(new Ticket(t.id(), t.section(), t.row(), t.number(), t.tier(), null, t.state(), t.code(), t.transferTo(), t.checkedInAt()), occasion);
+    }
+
+    /** {@code condition} is a constant of this class, never input. */
+    private List<Ticket> tickets(String condition, UUID id, UUID viewer) {
+        return jdbc.sql("""
+                SELECT bs.id, sec.name AS section, vs.row_label AS row, vs.seat_number AS number, t.name AS tier, bs.price_cents, bs.active,
+                       bs.code_version, coalesce(bs.holder_id, b.user_id) AS holder, bs.checked_in_at,
+                       (SELECT to_email FROM ticket_transfers x WHERE x.booking_seat_id = bs.id AND x.status = 'PENDING' AND x.expires_at > now()) AS offered_to,
+                       (SELECT email FROM users u WHERE u.id = bs.holder_id) AS holder_email
                 FROM booking_seats bs
+                JOIN bookings b ON b.id = bs.booking_id
                 JOIN event_seats es ON es.id = bs.event_seat_id
                 JOIN price_tiers t ON t.id = es.tier_id
                 JOIN venue_seats vs ON vs.id = es.venue_seat_id
                 JOIN venue_sections sec ON sec.id = vs.section_id
-                WHERE bs.booking_id = ? ORDER BY es.id""").param(bookingId).query(TicketRow.class).list().stream()
-                .map(t -> new Ticket(t.id(), t.section(), t.row(), t.number(), t.tier(), t.priceCents(),
-                        // Only a live booking has scannable tickets.
-                        s.status().equals("CONFIRMED") ? ticketCode(t.id()) : null)).toList();
-        Instant until = cutoff(s.startsAt());
-        return new Detail(s, s.status().equals("CONFIRMED") && Instant.now().isBefore(until), until, tickets);
-    }
-
-    /** The QR payload is signed, so a door scanner can reject made-up tickets offline. */
-    private String ticketCode(UUID ticketId) {
-        return "SR1." + ticketId + "." + Hmac.sha256Hex(props.bookings().ticketSecret(), ticketId.toString()).substring(0, 32);
+                WHERE """ + " " + condition + " ORDER BY es.id").param(id).query(TicketRow.class).list().stream()
+                .map(t -> {
+                    String state = !t.active() ? "CANCELLED" : !t.holder().equals(viewer) ? "TRANSFERRED" : t.checkedInAt() != null ? "USED" : "VALID";
+                    return new Ticket(t.id(), t.section(), t.row(), t.number(), t.tier(), t.priceCents(), state,
+                            state.equals("VALID") ? codes.code(t.id(), t.codeVersion()) : null,
+                            state.equals("TRANSFERRED") ? t.holderEmail() : t.offeredTo(), t.checkedInAt());
+                }).toList();
     }
 
     private Instant cutoff(Instant startsAt) {

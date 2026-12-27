@@ -54,6 +54,7 @@ class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/events/**", "/api/payments/config").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/tickets/check").permitAll()
                         .requestMatchers("/api/webhooks/**", "/ws/**").permitAll()
                         .requestMatchers("/api/docs/**", "/api/openapi/**", "/api/swagger-ui/**").permitAll()
                         .requestMatchers("/actuator/**").permitAll() // served on the private management port only

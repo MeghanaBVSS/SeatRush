@@ -33,6 +33,8 @@ class NotificationHandler implements EventHandler {
                     "Your " + money(m, "amountCents") + " payment arrived too late to secure the seats, so we are refunding it in full.", null);
             case "RefundCompleted" -> notify(m, "Refund complete", money(m, "amountCents") + " has been returned to you.",
                     m.text("bookingId") == null ? null : "/account/bookings/" + m.text("bookingId"));
+            case "TicketTransferred" -> notify(m, "Ticket accepted", m.text("toEmail") + " now holds your ticket for " + m.text("eventTitle")
+                    + ". Your copy of its code no longer works.", "/account/bookings/" + m.text("bookingId"));
             default -> { /* not of interest to customers */ }
         }
     }

@@ -87,6 +87,8 @@ seatrush:
   bookings:
     ticket-secret: ${TICKET_SECRET:}
     cancellation-cutoff: 24h
+    gate-opens-before: ${GATE_OPENS_BEFORE:12h}
+    transfer-ttl: 72h
   messaging:
     # "kafka" in every real deployment; "in-process" is the low-memory local profile.
     transport: ${MESSAGING_TRANSPORT:kafka}

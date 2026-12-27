@@ -22,11 +22,15 @@ import org.springframework.stereotype.Service;
 public class EventService {
     private static final String CARD_SELECT = """
             SELECT e.id, e.slug, e.title, e.tagline, e.category, e.image_key, v.name AS venue_name, v.city, v.time_zone, e.starts_at,
-                   e.status, e.featured, e.waiting_room, p.min_price_cents, p.max_price_cents, s.seats_total, s.seats_available
+                   e.status, e.featured, e.waiting_room, p.min_price_cents, p.max_price_cents, s.seats_total, s.seats_available,
+                   p.discount_percent, p.sale_ends_at
             FROM events e
             JOIN venues v ON v.id = e.venue_id
-            CROSS JOIN LATERAL (SELECT coalesce(min(price_cents), 0) AS min_price_cents, coalesce(max(price_cents), 0) AS max_price_cents
-                                FROM price_tiers t WHERE t.event_id = e.id) p
+            CROSS JOIN LATERAL (SELECT coalesce(min(tier_price(t.id, t.price_cents)), 0) AS min_price_cents,
+                                       coalesce(max(tier_price(t.id, t.price_cents)), 0) AS max_price_cents,
+                                       coalesce(max(f.percent_off), 0) AS discount_percent, min(f.ends_at) AS sale_ends_at
+                                FROM price_tiers t LEFT JOIN flash_sales f ON f.tier_id = t.id AND f.starts_at <= now() AND f.ends_at > now()
+                                WHERE t.event_id = e.id) p
             CROSS JOIN LATERAL (SELECT count(*) FILTER (WHERE status <> 'BLOCKED') AS seats_total,
                                        count(*) FILTER (WHERE status = 'AVAILABLE') AS seats_available
                                 FROM event_seats es WHERE es.event_id = e.id) s
@@ -39,16 +43,17 @@ public class EventService {
             "popular", "(s.seats_total - s.seats_available)::numeric / greatest(s.seats_total, 1) DESC, e.starts_at, e.id");
 
     public record Filter(String query, Category category, String city, Instant from, Instant to, Integer maxPriceCents,
-                         Boolean featured, String sort, int page, int size) {}
+                         Boolean featured, Boolean flash, Integer seats, UUID favouritesOf, String sort, int page, int size) {}
 
     private final JdbcClient jdbc;
     private final EventRepository events;
 
     public Page search(Filter f) {
-        StringBuilder where = new StringBuilder(" WHERE e.status IN ('ON_SALE', 'PAUSED') AND e.starts_at > now()");
+        StringBuilder where = new StringBuilder(" WHERE e.status IN ('ON_SALE', 'PAUSED') AND NOT e.lab AND e.starts_at > now()");
         Map<String, Object> params = new LinkedHashMap<>();
         if (f.query() != null && !f.query().isBlank()) {
-            where.append(" AND (e.title ILIKE :q OR e.tagline ILIKE :q OR v.name ILIKE :q OR v.city ILIKE :q)");
+            where.append(" AND (e.title ILIKE :q OR e.tagline ILIKE :q OR v.name ILIKE :q OR v.city ILIKE :q OR word_similarity(:raw, e.title) > 0.45)"); // the last part forgives typos
+            params.put("raw", f.query().strip());
             params.put("q", "%" + f.query().strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
         }
         if (f.category() != null) {
@@ -74,9 +79,23 @@ public class EventService {
         if (Boolean.TRUE.equals(f.featured())) {
             where.append(" AND e.featured");
         }
+        if (Boolean.TRUE.equals(f.flash())) {
+            where.append(" AND p.discount_percent > 0");
+        }
+        if (f.seats() != null) {
+            where.append(" AND s.seats_available >= :seats");
+            params.put("seats", f.seats());
+        }
+        if (f.favouritesOf() != null) {
+            where.append(" AND EXISTS (SELECT 1 FROM favourites x WHERE x.event_id = e.id AND x.user_id = :fan)");
+            params.put("fan", f.favouritesOf());
+        }
         String base = CARD_SELECT + where;
         int total = jdbc.sql("SELECT count(*) FROM (" + base + ") x").params(params).query(Integer.class).single();
         String order = SORTS.getOrDefault(f.sort() == null ? "date" : f.sort(), SORTS.get("date"));
+        if (params.containsKey("q") && order.equals(SORTS.get("date"))) {
+            order = "(e.title ILIKE :q) DESC, " + order; // real matches before guesses
+        }
         List<Card> items = jdbc.sql(base + " ORDER BY " + order + " LIMIT :limit OFFSET :offset").params(params)
                 .param("limit", f.size()).param("offset", f.page() * f.size()).query(Card.class).list();
         return new Page(items, total, f.page(), f.size());
@@ -85,7 +104,7 @@ public class EventService {
     public List<String> cities() {
         return jdbc.sql("""
                 SELECT DISTINCT v.city FROM venues v JOIN events e ON e.venue_id = v.id
-                WHERE e.status = 'ON_SALE' AND e.starts_at > now() ORDER BY 1""").query(String.class).list();
+                WHERE e.status = 'ON_SALE' AND NOT e.lab AND e.starts_at > now() ORDER BY 1""").query(String.class).list();
     }
 
     /** Accepts either the id or the slug. Drafts are visible only through the admin API. */
@@ -100,14 +119,29 @@ public class EventService {
 
     public List<Tier> tiers(UUID eventId) {
         return jdbc.sql("""
-                SELECT t.id, t.name, t.price_rank AS rank, t.price_cents,
+                SELECT t.id, t.name, t.price_rank AS rank, tier_price(t.id, t.price_cents) AS price_cents, t.price_cents AS base_price_cents,
+                       (SELECT f.ends_at FROM flash_sales f WHERE f.tier_id = t.id AND f.starts_at <= now() AND f.ends_at > now()) AS sale_ends_at,
                        count(es.id) FILTER (WHERE es.status = 'AVAILABLE') AS available
                 FROM price_tiers t LEFT JOIN event_seats es ON es.tier_id = t.id
                 WHERE t.event_id = ? GROUP BY t.id ORDER BY t.price_rank""").param(eventId).query(Tier.class).list();
     }
 
+    public List<UUID> favourites(UUID userId) {
+        return jdbc.sql("SELECT event_id FROM favourites WHERE user_id = ? ORDER BY created_at DESC").param(userId).query(UUID.class).list();
+    }
+
+    public void setFavourite(UUID userId, UUID eventId, boolean favourite) {
+        if (!favourite) {
+            jdbc.sql("DELETE FROM favourites WHERE user_id = ? AND event_id = ?").params(userId, eventId).update();
+        } else if (require(eventId).getStatus() == EventStatus.DRAFT) {
+            throw ApiException.notFound("Event");
+        } else {
+            jdbc.sql("INSERT INTO favourites (user_id, event_id) VALUES (?, ?) ON CONFLICT DO NOTHING").params(userId, eventId).update();
+        }
+    }
+
     public List<Card> allForAdmin() {
-        return jdbc.sql(CARD_SELECT + " ORDER BY e.starts_at, e.id").query(Card.class).list();
+        return jdbc.sql(CARD_SELECT + " WHERE NOT e.lab ORDER BY e.starts_at, e.id").query(Card.class).list();
     }
 
     public Event require(UUID eventId) {

@@ -20,7 +20,7 @@ class AuditHandler implements EventHandler {
     @Override
     public void handle(EventMessage m) {
         String subject = m.text("reference") != null ? m.text("reference")
-                : m.text("paymentId") != null ? m.text("paymentId") : m.text("reservationId");
+                : m.text("paymentId") != null ? m.text("paymentId") : m.text("ticketId") != null ? m.text("ticketId") : m.text("reservationId");
         audit.record(m.occurredAt(), "system", m.type(), subject, m.data());
     }
 }

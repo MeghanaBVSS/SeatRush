@@ -15,4 +15,9 @@ public final class CurrentUser {
         }
         throw new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "Sign in to continue");
     }
+
+    public static boolean isAdmin() {
+        return SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken token
+                && "ADMIN".equals(token.getToken().getClaimAsString("role"));
+    }
 }

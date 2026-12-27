@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -30,11 +31,8 @@ public class AuthService {
     private static final String DUMMY_HASH = "$2a$12$C6UzMDM.H6dfI/f/IKcEeO7ZlVxqkjvXJ3v5LQ4u1bAAfoKYKDlXy";
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    public record Profile(UUID id, String email, String fullName, String role) {
-        static Profile of(User u) {
-            return new Profile(u.getId(), u.getEmail(), u.getFullName(), u.getRole().name());
-        }
-    }
+    /** {@code gate} only decides whether the app shows the door scanner. Every scan checks the assignment again. */
+    public record Profile(UUID id, String email, String fullName, String role, boolean gate) {}
 
     public record Session(String accessToken, long expiresInSeconds, Profile user, String refreshToken) {}
 
@@ -44,6 +42,7 @@ public class AuthService {
     private final JwtEncoder jwt;
     private final SeatRushProperties props;
     private final RateLimiter limiter;
+    private final JdbcClient jdbc;
     private final TxRunner tx;
 
     public Session register(String email, String password, String fullName, String ip) {
@@ -121,14 +120,20 @@ public class AuthService {
     }
 
     public Profile profile(UUID userId) {
-        return users.findById(userId).map(Profile::of).orElseThrow(() -> ApiException.notFound("Account"));
+        return users.findById(userId).map(this::describe).orElseThrow(() -> ApiException.notFound("Account"));
+    }
+
+    private Profile describe(User u) {
+        boolean gate = u.getRole() == User.Role.ADMIN
+                || jdbc.sql("SELECT EXISTS (SELECT 1 FROM venue_staff WHERE user_id = ?)").param(u.getId()).query(Boolean.class).single();
+        return new Profile(u.getId(), u.getEmail(), u.getFullName(), u.getRole().name(), gate);
     }
 
     public Profile rename(UUID userId, String fullName) {
         return tx.call(() -> {
             User user = users.findById(userId).orElseThrow(() -> ApiException.notFound("Account"));
             user.setFullName(fullName.strip());
-            return Profile.of(user);
+            return describe(user);
         });
     }
 
@@ -148,7 +153,7 @@ public class AuthService {
                 .subject(user.getId().toString()).issuedAt(now).expiresAt(now.plus(props.auth().accessTtl()))
                 .claim("role", user.getRole().name()).claim("typ", "access").build();
         String access = jwt.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
-        return new Session(access, props.auth().accessTtl().toSeconds(), Profile.of(user), refresh);
+        return new Session(access, props.auth().accessTtl().toSeconds(), describe(user), refresh);
     }
 
     private String hash(String token) {

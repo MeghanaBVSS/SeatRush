@@ -54,7 +54,8 @@ public class ReservationService {
      * Holds every requested seat or none. Redis rejects most losers cheaply; PostgreSQL row locks make the
      * actual decision.
      */
-    public View create(UUID userId, UUID eventId, List<Long> requested, String idempotencyKey, String admissionToken) {
+    public View create(UUID userId, UUID eventId, List<Long> requested, String idempotencyKey, String admissionToken,
+                       Integer expectedTotalCents) {
         List<Long> seatIds = requested.stream().distinct().sorted().toList();
         Optional<Reservation> replay = reservations.findByUserIdAndIdempotencyKey(userId, idempotencyKey);
         if (replay.isPresent()) {
@@ -74,9 +75,14 @@ public class ReservationService {
         try {
             return tx.call(() -> {
                 List<PricedSeat> seats = inventory.lockAvailable(eventId, seatIds);
+                int total = seats.stream().mapToInt(PricedSeat::priceCents).sum();
+                if (expectedTotalCents != null && expectedTotalCents != total) {
+                    // A flash sale began or ended while the customer was choosing. Never charge a price they have not seen.
+                    throw ApiException.conflict("PRICE_CHANGED", "The price just changed. Check the new total and try again.");
+                }
                 Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
                 Reservation r = reservations.saveAndFlush(new Reservation(id, eventId, userId, Reservation.Status.ACTIVE,
-                        seats.stream().mapToInt(PricedSeat::priceCents).sum(), idempotencyKey, now, now.plus(ttl), null));
+                        total, idempotencyKey, now, now.plus(ttl), null));
                 seats.forEach(s -> jdbc.sql("INSERT INTO reservation_seats (reservation_id, event_seat_id, price_cents) VALUES (?, ?, ?)")
                         .params(id, s.id(), s.priceCents()).update());
                 inventory.hold(eventId, id, seatIds);
