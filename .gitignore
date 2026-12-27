@@ -19,3 +19,4 @@ load/out/
 *.log
 .DS_Store
 .terraform.lock.hcl
+.local/

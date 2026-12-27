@@ -66,6 +66,20 @@ grep DEMO_ .env   # passwords for admin@seatrush.demo and alex@seatrush.demo
 The PowerShell scripts also work with `pwsh`.
 </details>
 
+<details><summary>Without Docker</summary>
+
+On Ubuntu 24.04, or on Windows with Ubuntu in WSL (`wsl --install -d Ubuntu-24.04` in PowerShell). Clone it inside Linux, not under `/mnt/c`.
+
+```bash
+sudo apt update && sudo apt install -y git curl openssl openjdk-21-jdk-headless postgresql redis-server
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt install -y nodejs
+git clone https://github.com/MeghanaBVSS/SeatRush.git ~/SeatRush && cd ~/SeatRush
+./scripts/run-without-docker.sh
+```
+
+The script starts its own PostgreSQL and Redis on ports 15432 and 16379, runs without Kafka, prints the address and the demo accounts, and stops everything with Ctrl+C.
+</details>
+
 ## How it is built
 
 Java 21, Spring Boot 4, PostgreSQL 17, Redis 7, Kafka 3.9, React 19, TypeScript, Tailwind CSS 4, Docker, GitHub Actions and Terraform.

@@ -5,7 +5,7 @@ COPY .mvn .mvn
 COPY mvnw pom.xml ./
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -q -B dependency:go-offline
 COPY src src
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -q -B package -DskipTests \
+RUN --mount=type=cache,target=/root/.m2 ./mvnw -q -B package -DskipUnitTests \
  && java -Djarmode=tools -jar target/seatrush.jar extract --layers --launcher --destination /layers
 
 # Dependencies change far less often than code, so they get their own image layers.
