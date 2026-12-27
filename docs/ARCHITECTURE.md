@@ -23,6 +23,8 @@ flowchart TB
     NOT[notifications]
     AN[analytics and audit]
     ADM[admin]
+    TKT[tickets: codes, transfer, door]
+    LAB[lab: load experiments]
   end
   PG[(PostgreSQL)]
   RD[(Redis)]
@@ -39,6 +41,8 @@ flowchart TB
   MSG <--> KF
   MSG --> NOT & AN
   PAY <--> PSP
+  TKT --> BOOK
+  LAB -.->|HTTP, like any customer| App
 ```
 
 | Module | Owns |
@@ -50,6 +54,8 @@ flowchart TB
 | `reservations` | Holds and their expiry |
 | `payments` | Provider port, webhooks, settlement, reconciliation, refunds |
 | `bookings` | Confirmed sales, tickets, cancellation |
+| `tickets` | Signed codes, transfers, PDFs, admission at the door |
+| `lab` | Load experiments through the public API |
 | `messaging` | Outbox, relay, Kafka and in-process transports, idempotent dispatch |
 | `notifications`, `analytics` | Consumers of events, dashboard queries |
 
@@ -134,6 +140,20 @@ The line is a Redis sorted set ordered by an arrival counter. Every half second 
 
 If Redis is lost, the line is lost and people join again. Bookings and holds are not affected.
 
+## Several instances
+
+Any number of backends can run behind nginx or the load balancer (`scripts/start.ps1 -Scale` starts two).
+
+- A seat change is published on a Redis channel after the commit, and every instance passes it to its own WebSocket viewers. If Redis is down, viewers on the same instance still see the change at once, and the others within 30 seconds, when the page reads the availability again.
+- Background jobs run on every instance. They take different rows with `SKIP LOCKED`, or lease them.
+- Kafka spreads the partitions over the instances, and `processed_messages` makes a repeated delivery harmless.
+- nginx leaves an instance alone for 30 seconds after a failure. It never repeats a POST that was already sent.
+- Each instance refuses work above 600 requests in progress. See [decision 5](DECISIONS.md#5-refuse-early-when-full).
+
+## Tickets
+
+Each ticket has a version. Its QR code is a link with an HMAC over the ticket and the version, so it can be checked without storing codes, and a transfer voids it by raising the version. A phone that opens the link sees the event, the seat and the status, and never a name. At the door, one conditional update marks the ticket as used. The scanner sends a key with every scan, so repeating a request after a lost answer is not a second entry.
+
 ## Data model
 
 ```mermaid
@@ -156,6 +176,10 @@ erDiagram
   EVENT_SEATS ||--o{ BOOKING_SEATS : "sold in"
   PAYMENTS ||--o{ PAYMENT_EVENTS : "changed by"
   PAYMENTS ||--o| REFUNDS : "returned by"
+  BOOKING_SEATS ||--o{ TICKET_TRANSFERS : "sent with"
+  VENUES ||--o{ VENUE_STAFF : "staffed by"
+  PRICE_TIERS ||--o{ FLASH_SALES : "discounted by"
+  USERS ||--o{ FAVOURITES : saves
   EVENT_SEATS {
     bigint id PK
     text status "AVAILABLE HELD BOOKED BLOCKED"

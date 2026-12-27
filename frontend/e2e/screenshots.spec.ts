@@ -83,6 +83,7 @@ test('admin pages @desktop', async ({ page }) => {
   await page.goto('/admin/lab');
   await page.getByRole('button', { name: /^Bad day/ }).click();
   await page.getByRole('button', { name: 'Run experiment' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Selling' })).toBeVisible(); // an earlier result is shown until then
   await expect(page.getByRole('status').filter({ hasText: 'Every rule held' })).toBeVisible({ timeout: 110_000 });
   await shoot(page, 'admin-lab', true);
 });

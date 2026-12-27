@@ -16,8 +16,9 @@ Swagger UI is at `/api/docs` and the OpenAPI document at `/api/openapi` while th
 |---|---|---|
 | `POST /api/auth/register`, `/login`, `/refresh`, `/logout` | anyone | Session |
 | `GET`, `PATCH /api/auth/me` | customer | Profile |
-| `GET /api/events`, `/api/events/cities`, `/api/events/{slug}` | anyone | Catalogue, with `q`, `category`, `city`, `from`, `to`, `maxPriceCents`, `sort`, `page`, `size` |
+| `GET /api/events`, `/api/events/cities`, `/api/events/{slug}` | anyone | Catalogue, with `q` (tolerates typing mistakes), `category`, `city`, `from`, `to`, `maxPriceCents`, `sort`, `page`, `size` |
 | `GET /api/events/{id}/seat-map`, `/availability` | anyone | Layout, and the seats that are not available |
+| `GET /api/events/{id}/seat-options` | anyone | Best seats together for a party size and an optional budget |
 | `WS /ws/events/{id}` | anyone | Seat changes as they are committed |
 | `POST`, `GET`, `DELETE /api/queue/{eventId}` | customer | Join, check and leave the waiting room |
 | `POST /api/reservations` | customer | Hold seats. Needs `X-Admission-Token` when the event has a waiting room |
@@ -26,7 +27,16 @@ Swagger UI is at `/api/docs` and the OpenAPI document at `/api/openapi` while th
 | `POST /api/payments/{id}/mock` | owner | Mock provider only: `APPROVE`, `DECLINE` or `DELAY` |
 | `POST /api/webhooks/{provider}` | provider | Signed payment events |
 | `GET /api/bookings`, `GET /api/bookings/{id}`, `POST /api/bookings/{id}/cancel` | owner | Tickets and cancellation |
+| `GET`, `PUT`, `DELETE /api/favourites…` | customer | Saved events |
+| `GET /api/tickets/{id}`, `/api/tickets/{id}/pdf`, `/api/bookings/{id}/pdf`, `/api/tickets/received` | holder | Tickets and downloads |
+| `POST`, `DELETE /api/tickets/{id}/transfer`, `POST /api/transfers/preview`, `/accept` | holder, recipient | Send a ticket to someone |
+| `POST /api/tickets/check` | anyone with the code | What the QR page shows. Never a name |
+| `GET /api/gate/events`, `POST /api/gate/scan` | staff of the venue | Admit a ticket once |
 | `GET /api/notifications`, `POST /api/notifications/read` | customer | Messages |
-| `/api/admin/**` | administrator | Events, prices, seats, venues, dashboard and audit history |
+| `/api/admin/**` | administrator | Events, price zones, flash sales, venue builder, door staff, insight, dashboard and audit history |
+| `/api/admin/reliability`, `/outbox/retry`, `/dead-letters/{id}/replay`, `/discard` | administrator | Breakers and messages |
+| `/api/admin/lab/**` | administrator, only with `LAB_ENABLED=true` | Load experiments |
+
+**When the server says no.** 429 means that this account asked too often, and 503 with `Retry-After` that the server is full or a part of it is down. Both are safe to repeat.
 
 Health and Prometheus metrics are on the separate management port 8081, which Docker Compose does not publish.

@@ -202,7 +202,7 @@ function Experiment({ id }: { id: string }) {
           {Object.keys(result.errors).length > 0 && <Panel title="Errors by request" note="Failed answers, by path and status"><Table head={['Request', 'Count']} rows={Object.entries(result.errors).map(([k, n]) => [k, count(n)])} /></Panel>}
         </div>
       )}
-      <p className="mt-6 text-sm text-soft">Measured on {run.environment.processors} processors with {count(run.environment.heapMb)} MB of heap, {run.environment.databaseConnections} database connections and {run.environment.messaging === 'kafka' ? 'Kafka' : 'in-process'} messaging. The virtual customers run on the same machine and share its processors, so a separate load generator would see faster answers.</p>
+      <p className="mt-6 text-sm text-soft">Measured on {run.environment.processors} processors with {count(run.environment.heapMb)} MB of heap, {run.environment.databaseConnections} database connections and {run.environment.messaging === 'kafka' ? 'Kafka' : 'in-process'} messaging. {run.config.faults.length > 0 && 'With several servers, a failure is switched on only in the one that runs the experiment, and the others keep working. '}The virtual customers run on the same machine and share its processors, so a separate load generator would see faster answers.</p>
     </>
   );
 }
@@ -214,7 +214,7 @@ function happened({ result, config }: LabRun): string[][] {
     ['Bought tickets', n.BUYERS], ['Were told it is sold out', n.SOLD_OUT], ['Changed their mind', n.ABANDONED], ['Cards declined', n.DECLINED], ['Paid late', n.LATE_PAYMENTS],
     ['Repeated requests sent', n.DUPLICATES_SENT], ['Left without an answer', n.UNFINISHED],
     ['Holds made while Redis failed', config.faults.includes('REDIS_DOWN') ? n.HOLDS_DURING_REDIS_FAULT : undefined],
-    ['Most messages waiting', result.peakOutbox], ['Kafka backlog cleared in', result.outboxRecoveryMs == null ? undefined : ms(result.outboxRecoveryMs)],
+    ['Most messages waiting', result.peakOutbox], ['Kafka backlog cleared in', result.outboxRecoveryMs == null ? undefined : result.outboxRecoveryMs ? ms(result.outboxRecoveryMs) : 'No backlog left'],
   ];
   return rows.filter(([, v]) => v !== undefined).map(([k, v]) => [k, typeof v === 'number' ? count(v) : String(v)]);
 }

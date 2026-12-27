@@ -37,8 +37,8 @@ export function Panel({ title, note, legend, table, children }: { title: string;
 export function Table({ head, rows }: { head: string[]; rows: string[][] }) {
   return (
     <table className="tnum w-full text-left">
-      <thead><tr>{head.map((h, i) => <th key={h} className={cn('sticky top-0 bg-surface py-1.5 font-semibold', i && 'text-right')}>{h}</th>)}</tr></thead>
-      <tbody>{rows.map((r) => <tr key={r[0]} className="border-t border-line">{r.map((c, i) => <td key={i} className={cn('py-1.5', i && 'text-right')}>{c}</td>)}</tr>)}</tbody>
+      <thead><tr>{head.map((h, i) => <th key={h} className={cn('sticky top-0 bg-surface py-1.5 font-semibold', i && 'pl-3 text-right whitespace-nowrap')}>{h}</th>)}</tr></thead>
+      <tbody>{rows.map((r) => <tr key={r[0]} className="border-t border-line">{r.map((c, i) => <td key={i} className={cn('py-1.5', i && 'pl-3 text-right whitespace-nowrap')}>{c}</td>)}</tr>)}</tbody>
     </table>
   );
 }

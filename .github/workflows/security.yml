@@ -32,6 +32,12 @@ jobs:
       - uses: github/codeql-action/init@v4
         with: { languages: "${{ matrix.language }}", build-mode: none, queries: security-extended }
       - uses: github/codeql-action/analyze@v4
+        with: { output: sarif }
+      - name: Fail on high and critical findings
+        run: |
+          jq -r '.runs[] | ([.tool.driver, .tool.extensions[]?] | map(.rules // []) | add | map({(.id): (.properties["security-severity"] // "0" | tonumber)}) | add) as $severity
+            | .results[] | "\($severity[.ruleId] // 0) \(.ruleId) \(.locations[0].physicalLocation | "\(.artifactLocation.uri):\(.region.startLine)")"' sarif/*.sarif | sort -rn | tee findings.txt
+          ! grep -qE '^(7|8|9|10)' findings.txt
 
   images:
     name: Known vulnerabilities in images, libraries and infrastructure

@@ -18,7 +18,7 @@ What happens when a part fails, and the test that shows it. All faults are real:
 ## In the running application
 
 **Administration → Reliability** shows the breakers, the outbox and the dead letters, with replay and discard.
-**Administration → Engineering Lab** repeats some of these failures on demand and measures the recovery.
+**Administration → Engineering Lab** repeats some of these failures on demand and measures the recovery. The failures are switched on only in the instance that runs the experiment, so a second instance keeps delivering messages.
 
 ## Watching it
 
@@ -28,6 +28,12 @@ What happens when a part fails, and the test that shows it. All faults are real:
 |---|---|---|
 | Grafana | <http://localhost:13000> | Two dashboards: the on-sale (holds, payments, line, refused requests) and the platform (JVM, HTTP, PostgreSQL, Redis, Kafka) |
 | Prometheus | <http://localhost:19090> | Metrics of every instance, and seven alerts |
-| Jaeger | <http://localhost:16686> | Traces from the HTTP request to the database and through Kafka |
+| Jaeger | <http://localhost:16686> | Traces of requests, Redis calls and background jobs. SQL statements and Kafka messages are not traced |
 
 Everything listens on this computer only. Grafana is read-only and has no login.
+
+Two instances during the browser tests and an experiment with 1,000 people in the waiting room:
+
+![The on-sale dashboard](screenshots/grafana-on-sale.jpg)
+
+![The platform dashboard](screenshots/grafana-platform.jpg)
