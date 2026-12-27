@@ -115,6 +115,29 @@ class MessagingIT extends IntegrationTest {
     }
 
     @Test
+    void anOperatorCanReplayADeadLetterOnceTheCauseIsFixed() {
+        Customer admin = administrator();
+        UUID late = UUID.randomUUID();
+        String message = json.writeValueAsString(Map.of("id", UUID.randomUUID(), "type", "BookingConfirmed", "occurredAt", "2030-01-01T00:00:00Z",
+                "data", Map.of("userId", late, "bookingId", key(), "reference", "SR-LATE", "eventTitle", "Late show")));
+        kafka.send(Topics.BOOKINGS, "again", message).join();
+        eventually("the message is dead-lettered", () -> count("FROM dead_letters WHERE payload = ?", message) == 1);
+        long id = jdbc.sql("SELECT id FROM dead_letters WHERE payload = ?").param(message).query(Long.class).single();
+        assertThat(jdbc.sql("SELECT consumer FROM dead_letters WHERE id = ?").param(id).query(String.class).single()).isEqualTo("notifications");
+        String path = "/api/admin/dead-letters/" + id;
+
+        assertThat(post(path + "/replay", customer(), null).status()).isEqualTo(403);
+        assertThat(post(path + "/replay", admin, null).code()).isEqualTo("REPLAY_FAILED");
+        assertThat(count("FROM dead_letters WHERE id = ? AND resolution IS NULL", id)).as("a failed replay changes nothing").isEqualTo(1);
+
+        jdbc.sql("INSERT INTO users (id, email, password_hash, full_name, role, created_at) VALUES (?, ?, '{x}', 'Late', 'CUSTOMER', now())").params(late, late + "@example.test").update();
+        assertThat(post(path + "/replay", admin, null).status()).isEqualTo(204);
+        assertThat(count("FROM notifications WHERE user_id = ?", late)).isEqualTo(1);
+        assertThat(post(path + "/replay", admin, null).code()).isEqualTo("ALREADY_RESOLVED");
+        assertThat(get("/api/admin/reliability", admin).body().get("breakers")).hasSize(3);
+    }
+
+    @Test
     void severalRelaysNeverSkipEvents() throws Exception {
         String key = key();
         for (int i = 0; i < 300; i++) {

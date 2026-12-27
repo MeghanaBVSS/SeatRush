@@ -1,6 +1,9 @@
 package com.seatrush.reservations;
 
+import com.seatrush.common.ApiException;
 import com.seatrush.common.CurrentUser;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -28,13 +31,26 @@ class ReservationController {
                          Integer expectedTotalCents) {}
 
     private final ReservationService reservations;
+    private final MeterRegistry metrics;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     ReservationService.View create(@Valid @RequestBody CreateRequest body,
                                    @RequestHeader("Idempotency-Key") @Size(min = 8, max = 100) String key,
                                    @RequestHeader(name = "X-Admission-Token", required = false) String admission) {
-        return reservations.create(CurrentUser.id(), body.eventId(), body.seatIds(), key, admission, body.expectedTotalCents());
+        Timer.Sample timer = Timer.start(metrics);
+        String outcome = "ERROR";
+        try {
+            var view = reservations.create(CurrentUser.id(), body.eventId(), body.seatIds(), key, admission, body.expectedTotalCents());
+            outcome = "HELD";
+            return view;
+        } catch (ApiException e) {
+            outcome = e.getCode();
+            throw e;
+        } finally {
+            timer.stop(Timer.builder("seatrush.hold").description("Seat holds by outcome").tag("outcome", outcome)
+                    .publishPercentileHistogram().register(metrics));
+        }
     }
 
     @GetMapping("/{id}")

@@ -1,5 +1,6 @@
 package com.seatrush.payments;
 
+import com.seatrush.common.Breakers;
 import com.seatrush.common.SeatRushProperties;
 import com.stripe.StripeClient;
 import com.stripe.exception.EventDataObjectDeserializationException;
@@ -12,6 +13,7 @@ import com.stripe.net.RequestOptions;
 import com.stripe.net.Webhook;
 import com.stripe.param.PaymentIntentCreateParams;
 import com.stripe.param.RefundCreateParams;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -24,8 +26,10 @@ class StripePaymentProvider implements PaymentProvider {
 
     private final StripeClient stripe;
     private final String webhookSecret;
+    private final CircuitBreaker breaker;
 
-    StripePaymentProvider(SeatRushProperties props) {
+    StripePaymentProvider(SeatRushProperties props, Breakers breakers) {
+        this.breaker = breakers.of(Breakers.PAYMENTS);
         SeatRushProperties.Payments cfg = props.payments();
         if (!cfg.stripeSecretKey().startsWith("sk_test_") && !cfg.stripeSecretKey().startsWith("rk_test_")) {
             throw new IllegalStateException("SeatRush only runs with a Stripe test-mode key");
@@ -137,10 +141,10 @@ class StripePaymentProvider implements PaymentProvider {
         T run() throws StripeException;
     }
 
-    private static <T> T call(StripeCall<T> call) {
+    private <T> T call(StripeCall<T> call) {
         try {
-            return call.run();
-        } catch (StripeException e) {
+            return breaker.executeCallable(call::run);
+        } catch (Exception e) {
             throw new PaymentProviderException(e);
         }
     }

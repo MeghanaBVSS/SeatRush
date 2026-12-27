@@ -2,7 +2,9 @@ package com.seatrush.payments;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.seatrush.common.Breakers;
 import com.seatrush.common.SeatRushProperties;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -23,7 +25,7 @@ class StripeContractIT {
     void requestsAreAcceptedByTheStripeApiSpecification() {
         StripePaymentProvider provider = new StripePaymentProvider(new SeatRushProperties(null, null, null, null, null,
                 new SeatRushProperties.Payments("stripe", null, Duration.ZERO, "sk_test_123", "pk_test_123", "whsec_test",
-                        "http://" + STRIPE.getHost() + ":" + STRIPE.getMappedPort(12111), Duration.ZERO), null, null, null));
+                        "http://" + STRIPE.getHost() + ":" + STRIPE.getMappedPort(12111), Duration.ZERO), null, null, null), new Breakers(new SimpleMeterRegistry()));
         UUID id = UUID.randomUUID();
         PaymentProvider.Intent intent = provider.createIntent(id, 4200, "usd", "Test");
         assertThat(intent.ref()).startsWith("pi_");

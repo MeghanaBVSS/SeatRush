@@ -1,6 +1,9 @@
 package com.seatrush.messaging;
 
+import com.seatrush.common.Breakers;
+import com.seatrush.common.Faults;
 import com.seatrush.common.TxRunner;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -28,6 +31,8 @@ public class OutboxRelay {
     private final JdbcClient jdbc;
     private final TxRunner tx;
     private final EventTransport transport;
+    private final Breakers breakers;
+    private final Faults faults;
 
     @Scheduled(fixedDelayString = "${seatrush.messaging.poll:500ms}")
     void scheduled() {
@@ -38,6 +43,10 @@ public class OutboxRelay {
 
     /** Returns the number of rows leased. */
     public int publishBatch() {
+        CircuitBreaker breaker = breakers.of(Breakers.KAFKA);
+        if (breaker.getState() == CircuitBreaker.State.OPEN) {
+            return 0; // the backlog waits in PostgreSQL, and leasing it now would only push every retry further out
+        }
         List<Row> rows = tx.call(() -> jdbc.sql("""
                 WITH due AS (
                     SELECT id FROM outbox_events
@@ -58,6 +67,9 @@ public class OutboxRelay {
 
     private CompletableFuture<Void> send(Row row) {
         try {
+            if (faults.onPayload(Faults.Kind.BROKER_DOWN, row.payload())) {
+                throw new IllegalStateException("Lab fault: broker unavailable");
+            }
             return transport.send(row.topic(), row.messageKey(), row.payload());
         } catch (RuntimeException e) {
             return CompletableFuture.failedFuture(e);
@@ -65,12 +77,18 @@ public class OutboxRelay {
     }
 
     private void finish(Row row, CompletableFuture<Void> send) {
+        CircuitBreaker breaker = breakers.of(Breakers.KAFKA);
+        long began = System.nanoTime();
         try {
             send.get(12, TimeUnit.SECONDS);
+            breaker.onSuccess(System.nanoTime() - began, TimeUnit.NANOSECONDS);
             jdbc.sql("UPDATE outbox_events SET published_at = now(), last_error = NULL WHERE id = ?").param(row.id()).update();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (Exception e) {
+            if (!faults.onPayload(Faults.Kind.BROKER_DOWN, row.payload())) {
+                breaker.onError(System.nanoTime() - began, TimeUnit.NANOSECONDS, e);
+            }
             log.warn("Outbox event {} not published, will retry: {}", row.id(), e.toString());
             // Exponential backoff, capped at five minutes. Events are never dropped by the relay.
             jdbc.sql("""

@@ -25,14 +25,15 @@ public class RateLimiter {
     private record Window(long count, long endsAt) {}
 
     private final StringRedisTemplate redis;
+    private final Breakers breakers;
     private final Map<String, Window> local = new ConcurrentHashMap<>();
 
     public long increment(String key, Duration window) {
         try {
-            Long n = redis.execute(INCREMENT, List.of("rl:" + key), String.valueOf(window.toMillis()));
+            Long n = breakers.redis(() -> redis.execute(INCREMENT, List.of("rl:" + key), String.valueOf(window.toMillis())));
             return n == null ? 1 : n;
         } catch (DataAccessException e) {
-            log.warn("Redis unavailable, rate limiting locally");
+            log.debug("Redis unavailable, rate limiting locally");
             long now = System.currentTimeMillis();
             if (local.size() > MAX_LOCAL_KEYS) {
                 local.values().removeIf(w -> w.endsAt() < now);
@@ -44,7 +45,7 @@ public class RateLimiter {
 
     public long current(String key) {
         try {
-            String n = redis.opsForValue().get("rl:" + key);
+            String n = breakers.redis(() -> redis.opsForValue().get("rl:" + key));
             return n == null ? 0 : Long.parseLong(n);
         } catch (DataAccessException e) {
             Window w = local.get(key);
@@ -55,7 +56,7 @@ public class RateLimiter {
     public void reset(String key) {
         local.remove(key);
         try {
-            redis.delete("rl:" + key);
+            breakers.redis(() -> redis.delete("rl:" + key));
         } catch (DataAccessException e) {
             log.warn("Redis unavailable, could not reset limiter");
         }

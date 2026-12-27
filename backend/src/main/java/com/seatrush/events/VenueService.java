@@ -26,13 +26,16 @@ public class VenueService {
     }
 
     public UUID create(String name, String city, String address, ZoneId zone, VenueLayout.Kind kind) {
-        VenueLayout layout = VenueLayout.of(kind);
+        return create(name, city, address, zone, kind.name(), VenueLayout.of(kind));
+    }
+
+    public UUID create(String name, String city, String address, ZoneId zone, String kind, VenueLayout layout) {
         UUID id = UUID.randomUUID();
         tx.run(() -> {
             jdbc.sql("""
                     INSERT INTO venues (id, name, city, address, time_zone, layout, view_width, view_height, stage_path, stage_label, stage_x, stage_y)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")
-                    .params(id, name, city, address, zone.getId(), kind.name(), layout.width(), layout.height(), layout.stagePath(),
+                    .params(id, name, city, address, zone.getId(), kind, layout.width(), layout.height(), layout.stagePath(),
                             layout.stageLabel(), layout.stageX(), layout.stageY()).update();
             int order = 0;
             for (VenueLayout.Section s : layout.sections()) {

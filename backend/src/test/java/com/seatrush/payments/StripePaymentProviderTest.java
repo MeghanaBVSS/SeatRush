@@ -4,7 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.seatrush.common.Hmac;
+import com.seatrush.common.Breakers;
 import com.seatrush.common.SeatRushProperties;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.seatrush.payments.PaymentProvider.Outcome;
 import com.seatrush.payments.PaymentProvider.Statement;
 import java.time.Duration;
@@ -22,7 +26,22 @@ class StripePaymentProviderTest {
 
     static StripePaymentProvider provider(String key) {
         return new StripePaymentProvider(new SeatRushProperties(null, null, null, null, null,
-                new SeatRushProperties.Payments("stripe", null, Duration.ZERO, key, "pk_test_unit", SECRET, "", Duration.ZERO), null, null, null));
+                new SeatRushProperties.Payments("stripe", null, Duration.ZERO, key, "pk_test_unit", SECRET, "", Duration.ZERO), null, null, null), new Breakers(new SimpleMeterRegistry()));
+    }
+
+    /** Port 1 refuses connections, which is what a provider outage looks like from here. */
+    @Test
+    void stopsCallingAProviderThatDoesNotAnswer() {
+        Breakers breakers = new Breakers(new SimpleMeterRegistry());
+        StripePaymentProvider provider = new StripePaymentProvider(new SeatRushProperties(null, null, null, null, null,
+                new SeatRushProperties.Payments("stripe", null, Duration.ZERO, "sk_test_unit", "pk_test_unit", SECRET, "http://127.0.0.1:1", Duration.ZERO),
+                null, null, null), breakers);
+        for (int i = 0; i < 5; i++) {
+            assertThatThrownBy(() -> provider.fetch(UUID.randomUUID(), "pi_x")).isInstanceOf(PaymentProviderException.class);
+        }
+        assertThat(breakers.of(Breakers.PAYMENTS).getState()).isEqualTo(CircuitBreaker.State.OPEN);
+        assertThatThrownBy(() -> provider.fetch(UUID.randomUUID(), "pi_x")).isInstanceOf(PaymentProviderException.class)
+                .hasCauseInstanceOf(CallNotPermittedException.class).hasMessageContaining("You have not been charged");
     }
 
     @ParameterizedTest

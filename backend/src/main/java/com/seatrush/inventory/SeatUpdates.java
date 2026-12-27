@@ -1,5 +1,6 @@
 package com.seatrush.inventory;
 
+import com.seatrush.common.Breakers;
 import com.seatrush.common.SeatRushProperties;
 import java.io.IOException;
 import java.net.URI;
@@ -45,6 +46,7 @@ class SeatUpdates extends TextWebSocketHandler {
 
     private final StringRedisTemplate redis;
     private final JsonMapper json;
+    private final Breakers breakers;
     private final Map<UUID, Set<WebSocketSession>> viewers = new ConcurrentHashMap<>();
     private final Map<String, WebSocketSession> decorated = new ConcurrentHashMap<>();
 
@@ -52,7 +54,7 @@ class SeatUpdates extends TextWebSocketHandler {
     void onCommit(SeatsChanged change) {
         String payload = json.writeValueAsString(change);
         try {
-            redis.convertAndSend(CHANNEL, payload);
+            breakers.redis(() -> redis.convertAndSend(CHANNEL, payload));
         } catch (DataAccessException e) {
             broadcast(payload); // still reaches this instance's viewers
         }

@@ -52,6 +52,11 @@ management:
   endpoints.web.exposure.include: health,info,prometheus,metrics
   endpoint.health.probes.enabled: true
   health.redis.enabled: true
+  metrics.distribution.percentiles-histogram.http.server.requests: true
+  # Metrics are scraped by Prometheus. OTLP carries traces only, and only where an endpoint is configured.
+  otlp.metrics.export.enabled: false
+  opentelemetry.resource-attributes.service.name: seatrush
+  tracing.sampling.probability: ${TRACE_SAMPLING:0.1}
 
 springdoc:
   swagger-ui.path: /api/docs

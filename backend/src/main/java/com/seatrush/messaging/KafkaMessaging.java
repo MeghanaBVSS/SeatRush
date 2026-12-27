@@ -90,14 +90,20 @@ class KafkaMessaging {
             dispatcher.dispatch("audit", record.value());
         }
 
+        /** The consumer that failed, so a replay does not run the others again. */
+        private static String consumer(ConsumerRecord<String, String> record) {
+            Header group = record.headers().lastHeader(KafkaHeaders.DLT_ORIGINAL_CONSUMER_GROUP);
+            return group == null ? null : new String(group.value(), StandardCharsets.UTF_8).replaceFirst("^seatrush-", "");
+        }
+
         /** Dead letters are stored so an operator can see them in the admin console. */
         @KafkaListener(groupId = "seatrush-dead-letters", topics = {Topics.BOOKINGS + Topics.DLT_SUFFIX,
                 Topics.PAYMENTS + Topics.DLT_SUFFIX, Topics.RESERVATIONS + Topics.DLT_SUFFIX})
         void deadLetter(ConsumerRecord<String, String> record) {
             Header error = record.headers().lastHeader(KafkaHeaders.DLT_EXCEPTION_MESSAGE);
-            jdbc.sql("INSERT INTO dead_letters (topic, message_key, payload, error) VALUES (?, ?, ?, ?)")
+            jdbc.sql("INSERT INTO dead_letters (topic, message_key, payload, error, consumer) VALUES (?, ?, ?, ?, ?)")
                     .params(record.topic(), record.key(), record.value(),
-                            error == null ? null : new String(error.value(), StandardCharsets.UTF_8))
+                            error == null ? null : new String(error.value(), StandardCharsets.UTF_8), consumer(record))
                     .update();
         }
     }

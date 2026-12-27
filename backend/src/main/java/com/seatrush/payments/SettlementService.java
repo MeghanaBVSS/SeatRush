@@ -9,6 +9,7 @@ import com.seatrush.payments.PaymentProvider.Outcome;
 import com.seatrush.payments.PaymentProvider.Statement;
 import com.seatrush.reservations.Reservation;
 import com.seatrush.reservations.ReservationService;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -34,6 +35,7 @@ public class SettlementService {
     private final Outbox outbox;
     private final JdbcClient jdbc;
     private final TxRunner tx;
+    private final MeterRegistry metrics;
 
     public Result apply(Statement s) {
         UUID reservationId = payments.reservationIdOf(s.paymentId()).orElse(null);
@@ -41,7 +43,7 @@ public class SettlementService {
             log.warn("Statement {} refers to unknown payment {}", s.eventId(), s.paymentId());
             return Result.IGNORED;
         }
-        return tx.call(() -> {
+        Result result = tx.call(() -> {
             // Global lock order: reservation, payment, booking, seats.
             Reservation reservation = reservations.lockForSettlement(reservationId);
             Payment payment = payments.lock(s.paymentId()).orElseThrow();
@@ -54,6 +56,8 @@ public class SettlementService {
             }
             return settle(s, reservation, payment) ? Result.APPLIED : Result.IGNORED;
         });
+        metrics.counter("seatrush.payment.statements", "outcome", s.outcome().name(), "result", result.name()).increment();
+        return result;
     }
 
     private boolean settle(Statement s, Reservation reservation, Payment payment) {

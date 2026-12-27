@@ -1,5 +1,7 @@
 package com.seatrush.inventory;
 
+import com.seatrush.common.Breakers;
+import com.seatrush.common.Faults;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -7,6 +9,7 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
@@ -36,14 +39,19 @@ public class SeatHoldCache {
             return n""", Long.class);
 
     private final StringRedisTemplate redis;
+    private final Breakers breakers;
+    private final Faults faults;
 
     /** False only when another reservation owns at least one of the seats. */
     public boolean claim(UUID eventId, List<Long> seatIds, UUID reservationId, Duration ttl) {
         try {
-            Long ok = redis.execute(CLAIM, keys(eventId, seatIds), reservationId.toString(), String.valueOf(ttl.toMillis()));
+            if (faults.on(Faults.Kind.REDIS_DOWN, eventId)) {
+                throw new RedisConnectionFailureException("Lab fault");
+            }
+            Long ok = breakers.redis(() -> redis.execute(CLAIM, keys(eventId, seatIds), reservationId.toString(), String.valueOf(ttl.toMillis())));
             return ok == null || ok == 1;
         } catch (DataAccessException e) {
-            log.warn("Redis unavailable, falling back to PostgreSQL seat locking");
+            log.debug("Redis unavailable, falling back to PostgreSQL seat locking");
             return true;
         }
     }
@@ -54,7 +62,7 @@ public class SeatHoldCache {
             return;
         }
         try {
-            redis.execute(RELEASE, keys(eventId, seatIds), reservationId.toString());
+            breakers.redis(() -> redis.execute(RELEASE, keys(eventId, seatIds), reservationId.toString()));
         } catch (DataAccessException e) {
             log.warn("Redis unavailable, claims for {} will expire on their own", reservationId);
         }

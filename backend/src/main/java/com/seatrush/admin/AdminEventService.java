@@ -51,7 +51,7 @@ public class AdminEventService {
 
     /** Tiers are ordered from the most to the least expensive area of the venue. */
     public record CreateInput(@NotNull UUID venueId, @NotNull @Valid EventInput event,
-                              @NotNull @Size(min = 1, max = 4) List<@Valid TierInput> tiers) {}
+                              @NotNull @Size(min = 1, max = 6) List<@Valid TierInput> tiers) {}
 
     private final EventRepository events;
     private final EventService catalogue;

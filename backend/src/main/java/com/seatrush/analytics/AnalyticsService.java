@@ -50,7 +50,7 @@ public class AnalyticsService {
                        (SELECT count(*) FROM refunds WHERE status = 'PENDING') AS pending_refunds,
                        (SELECT count(*) FROM refunds WHERE status = 'FAILED') AS failed_refunds,
                        (SELECT count(*) FROM outbox_events WHERE published_at IS NULL) AS outbox_backlog,
-                       (SELECT count(*) FROM dead_letters) AS dead_letters""").query(Totals.class).single();
+                       (SELECT count(*) FROM dead_letters WHERE resolution IS NULL) AS dead_letters""").query(Totals.class).single();
         List<DayPoint> daily = jdbc.sql("""
                 SELECT to_char(d, 'YYYY-MM-DD') AS day,
                        coalesce((SELECT sum(total_cents) FROM bookings b WHERE b.created_at >= d AND b.created_at < d + interval '1 day' AND b.status = 'CONFIRMED'), 0) AS revenue_cents,
