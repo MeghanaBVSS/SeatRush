@@ -29,6 +29,8 @@ const Overview = lazy(() => import('./pages/admin/Overview'));
 const Events = lazy(() => import('./pages/admin/Events'));
 const EventEditor = lazy(() => import('./pages/admin/EventEditor'));
 const Venues = lazy(() => import('./pages/admin/Venues'));
+const VenueBuilder = lazy(() => import('./pages/admin/VenueBuilder'));
+const Reliability = lazy(() => import('./pages/admin/Reliability'));
 const History = lazy(() => import('./pages/admin/History'));
 
 const queries = new QueryClient({
@@ -84,6 +86,8 @@ const router = createBrowserRouter([
       { path: 'events/new', element: <EventEditor /> },
       { path: 'events/:id', element: <EventEditor /> },
       { path: 'venues', element: <Venues /> },
+      { path: 'venues/new', element: <VenueBuilder /> },
+      { path: 'reliability', element: <Reliability /> },
       { path: 'history', element: <History /> },
     ],
   },

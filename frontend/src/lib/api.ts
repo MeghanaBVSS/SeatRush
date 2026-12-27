@@ -1,7 +1,8 @@
 import type {
   Account, AdminEvent, AuditEntry, Availability, BookingDetail, BookingSummary, EventDetail, EventInput, EventPage, EventCard, GateEvent,
   Notification, Overview, PaymentConfig, PaymentStarted, PaymentView, QueueStatus, ReceivedTicket, Reservation, Scan, ScanLog, SeatMap, SeatOption,
-  Session, TicketCheck, TransferOffer, TransferPreview, Venue,
+  Session, TicketCheck, TransferOffer, TransferPreview, Venue, FlashSale, Insight,
+  ReliabilityReport, Staff, VenuePlan, VenuePreview,
 } from './types';
 
 export function save(blob: Blob, name: string) {
@@ -182,5 +183,19 @@ export const api = {
     status: (id: string, status: string) => post<void>(`/admin/events/${id}/status`, { status }),
     reprice: (id: string, tierId: string, input: { name: string; priceCents: number }) => call<void>('PUT', `/admin/events/${id}/tiers/${tierId}`, input),
     block: (id: string, seatIds: number[], blocked: boolean) => post<{ changed: number }>(`/admin/events/${id}/seats/block`, { seatIds, blocked }),
+    previewVenue: (sections: VenuePlan[]) => post<VenuePreview>('/admin/venues/preview', { sections }),
+    buildVenue: (input: { name: string; city: string; address: string; timeZone: string; sections: VenuePlan[] }) => post<{ id: string }>('/admin/venues/custom', input),
+    staff: (venueId: string) => get<Staff[]>(`/admin/venues/${venueId}/staff`),
+    addStaff: (venueId: string, email: string) => post<void>(`/admin/venues/${venueId}/staff`, { email }),
+    removeStaff: (venueId: string, userId: string) => call<void>('DELETE', `/admin/venues/${venueId}/staff/${userId}`),
+    addTier: (id: string, input: { name: string; priceCents: number }) => post<{ id: string }>(`/admin/events/${id}/tiers`, input),
+    moveSeats: (id: string, tierId: string, seatIds: number[]) => post<{ changed: number }>(`/admin/events/${id}/seats/zone`, { tierId, seatIds }),
+    flashSales: (id: string) => get<FlashSale[]>(`/admin/events/${id}/flash-sales`),
+    startFlashSale: (id: string, input: { tierId: string; percentOff: number; startsAt: string; endsAt: string }) => post<{ id: string }>(`/admin/events/${id}/flash-sales`, input),
+    endFlashSale: (id: string, saleId: string) => call<void>('DELETE', `/admin/events/${id}/flash-sales/${saleId}`),
+    insight: (id: string) => get<Insight>(`/admin/events/${id}/insight`),
+    reliability: () => get<ReliabilityReport>('/admin/reliability'),
+    retryOutbox: () => post<{ moved: number }>('/admin/outbox/retry'),
+    settleLetter: (id: number, how: 'replay' | 'discard') => post<void>(`/admin/dead-letters/${id}/${how}`),
   },
 };

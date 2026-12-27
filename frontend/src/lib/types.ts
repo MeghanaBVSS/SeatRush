@@ -94,6 +94,28 @@ export interface Overview {
 }
 export interface AuditEntry { id: number; occurredAt: string; actor: string; action: string; subject: string; details: Record<string, unknown> }
 export interface Venue { id: string; name: string; city: string; address: string; timeZone: string; layout: string; seats: number }
+export interface VenuePlan {
+  name: string; shape: 'BLOCK' | 'ARC'; priceRank: number; rows: number; seatsPerRow: number; x: number; y: number; rotation: number; radius: number;
+  fromAngle: number; toAngle: number; accessible: boolean;
+}
+export interface VenuePreview {
+  width: number; height: number; stagePath: string; stageLabel: string; stageX: number; stageY: number;
+  sections: { code: string; name: string; priceRank: number; outline: string; labelX: number; labelY: number; seats: { row: string; number: number; x: number; y: number; accessible: boolean }[] }[];
+}
+export interface Staff { userId: string; email: string; fullName: string }
+export interface FlashSale { id: string; tierId: string; tier: string; percentOff: number; startsAt: string; endsAt: string; state: 'SCHEDULED' | 'LIVE' | 'ENDED'; seatsSold: number }
+export interface Insight {
+  sections: { code: string; name: string; sold: number; held: number; blocked: number; total: number; revenueCents: number }[];
+  tiers: { name: string; sold: number; total: number; revenueCents: number }[];
+  days: { day: string; seats: number; revenueCents: number }[];
+  funnel: { holds: number; expired: number; paymentsStarted: number; paymentsFailed: number; bookings: number; cancelled: number; admitted: number };
+}
+export interface ReliabilityReport {
+  breakers: { name: string; state: string; failureRate: number; rejected: number }[];
+  outbox: { pending: number; failing: number; oldestSeconds?: number; averageDelayMs?: number };
+  stuck: { id: string; topic: string; type: string; attempts: number; lastError: string; createdAt: string; nextAttemptAt: string }[];
+  deadLetters: { id: number; topic: string; consumer?: string; payload: string; error: string; receivedAt: string; resolution?: string; resolvedAt?: string }[];
+}
 export interface EventInput {
   title: string; tagline: string; description: string; category: Category; startsAt: string; doorsAt: string; durationMinutes: number;
   ageLimit: string; imageKey: string; featured: boolean; waitingRoom: boolean; admissionRatePerMin: number; maxActiveSessions: number;

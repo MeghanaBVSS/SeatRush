@@ -27,7 +27,7 @@ export default function History() {
   const rows = q.data?.pages.flat() ?? [];
   return (
     <>
-      <h1 className="text-3xl font-extrabold sm:text-4xl">History</h1>
+      <h1 className="text-4xl sm:text-5xl">History</h1>
       <p className="mt-2 max-w-2xl text-soft">Every booking, payment, refund and expiry, plus changes made by administrators. Entries are never edited.</p>
       <div className="mt-8">
         {q.error ? <ErrorState error={q.error} retry={() => q.refetch()} /> : q.isPending ? <Skeleton className="h-96" /> : rows.length === 0 ? <EmptyState title="Nothing has happened yet">Bookings and changes will be listed here as they happen.</EmptyState> : (

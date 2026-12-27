@@ -13,6 +13,8 @@ import { Field, Input, inputClass, Select } from '@/components/ui/field';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api } from '@/lib/api';
 import credits from '@/lib/credits.json';
+import { EventInsight } from './Insight';
+import { FlashSales } from './FlashSales';
 import type { AdminEvent, Category, EventInput, Seat, Tier } from '@/lib/types';
 import { useSeatStates } from '@/lib/useSeatStates';
 import { useTitle } from '@/lib/useTitle';
@@ -38,7 +40,7 @@ export default function EventEditor() {
   const event = useQuery({ queryKey: ['admin', 'event', id], queryFn: () => api.admin.event(id!), enabled: !!id });
   useTitle(id ? event.data?.event.title : 'New event');
   const back = <Link to="/admin/events" className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-soft hover:text-ink"><ArrowLeft className="size-4" aria-hidden />Events</Link>;
-  if (!id) return <>{back}<h1 className="mt-4 mb-8 text-3xl font-extrabold sm:text-4xl">New event</h1><Create /></>;
+  if (!id) return <>{back}<h1 className="mt-4 mb-8 text-4xl sm:text-5xl">New event</h1><Create /></>;
   if (event.error) return <ErrorState error={event.error} retry={() => event.refetch()} />;
   if (!event.data) return <Skeleton className="h-96" />;
   const { event: e, tiers } = event.data;
@@ -46,14 +48,15 @@ export default function EventEditor() {
     <>
       {back}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-        <div><h1 className="text-3xl font-extrabold sm:text-4xl">{e.title}</h1><div className="mt-2 flex items-center gap-3"><EventStatusBadge status={e.status} startsAt={e.startsAt} />{e.status !== 'DRAFT' && <Link to={`/events/${e.slug}`} className="inline-flex items-center gap-1 text-sm font-semibold text-accent-text hover:underline">Public page<ExternalLink className="size-3.5" aria-hidden /></Link>}</div></div>
+        <div><h1 className="text-4xl sm:text-5xl">{e.title}</h1><div className="mt-2 flex items-center gap-3"><EventStatusBadge status={e.status} startsAt={e.startsAt} />{e.status !== 'DRAFT' && <Link to={`/events/${e.slug}`} className="inline-flex items-center gap-1 text-sm font-semibold text-accent-text hover:underline">Public page<ExternalLink className="size-3.5" aria-hidden /></Link>}</div></div>
         <StatusActions event={e} />
       </div>
       <Tabs defaultValue="details" className="mt-6">
-        <TabsList><TabsTrigger value="details">Details</TabsTrigger><TabsTrigger value="prices">Prices</TabsTrigger><TabsTrigger value="seats">Seats</TabsTrigger></TabsList>
+        <TabsList><TabsTrigger value="details">Details</TabsTrigger><TabsTrigger value="prices">Prices</TabsTrigger><TabsTrigger value="seats">Seats and zones</TabsTrigger><TabsTrigger value="insight">Insight</TabsTrigger></TabsList>
         <TabsContent value="details" className="pt-8"><Edit event={e} /></TabsContent>
-        <TabsContent value="prices" className="pt-8"><Prices eventId={e.id} tiers={tiers} /></TabsContent>
-        <TabsContent value="seats" className="pt-8"><Seats eventId={e.id} /></TabsContent>
+        <TabsContent value="prices" className="pt-8"><Prices eventId={e.id} tiers={tiers} /><FlashSales eventId={e.id} startsAt={e.startsAt} tiers={tiers} /></TabsContent>
+        <TabsContent value="seats" className="pt-8"><Seats eventId={e.id} tiers={tiers} /></TabsContent>
+        <TabsContent value="insight" className="pt-8"><EventInsight eventId={e.id} /></TabsContent>
       </Tabs>
     </>
   );
@@ -114,14 +117,14 @@ function Create() {
         {(p) => <Select {...p} required value={venueId} onChange={(e) => setVenueId(e.target.value)}><option value="">Choose a venue</option>{venues.data?.map((v) => <option key={v.id} value={v.id}>{v.name}, {v.city} ({count(v.seats)} seats)</option>)}</Select>}
       </Field>
       <EventFields form={form} setForm={setForm} />
-      <fieldset className="mt-10 max-w-xl"><legend className="text-lg font-bold">Prices</legend><p className="text-sm text-soft">From the best seats to the furthest. You can change these later.</p>
+      <fieldset className="mt-10 max-w-xl"><legend className="font-display text-xl">Prices</legend><p className="text-sm text-soft">From the best seats to the furthest. You can change these later.</p>
         <div className="mt-4 grid gap-3">
           {tiers.map((t, i) => {
             const set = (patch: Partial<typeof t>) => setTiers(tiers.map((x, j) => (j === i ? { ...x, ...patch } : x)));
             return <div key={i} className="grid grid-cols-[1fr_9rem] gap-3"><Input aria-label={`Tier ${i + 1} name`} required maxLength={40} value={t.name} onChange={(e) => set({ name: e.target.value })} /><Input aria-label={`Tier ${i + 1} price in dollars`} type="number" min="0.5" max="50000" step="0.01" required value={t.dollars} onChange={(e) => set({ dollars: e.target.value })} /></div>;
           })}
         </div>
-        <div className="mt-3 flex gap-2"><Button size="sm" variant="outline" disabled={tiers.length >= 4} onClick={() => setTiers([...tiers, { name: '', dollars: '' }])}>Add a tier</Button><Button size="sm" variant="ghost" disabled={tiers.length <= 1} onClick={() => setTiers(tiers.slice(0, -1))}>Remove last</Button></div>
+        <div className="mt-3 flex gap-2"><Button size="sm" variant="outline" disabled={tiers.length >= 6} onClick={() => setTiers([...tiers, { name: '', dollars: '' }])}>Add a tier</Button><Button size="sm" variant="ghost" disabled={tiers.length <= 1} onClick={() => setTiers(tiers.slice(0, -1))}>Remove last</Button></div>
       </fieldset>
       {create.error && <div className="mt-6"><InlineError>{create.error.message}</InlineError></div>}
       <Button type="submit" size="lg" className="mt-8" busy={create.isPending}>Save draft</Button>
@@ -164,25 +167,44 @@ function EventFields({ form, setForm }: { form: EventInput; setForm: (f: EventIn
 }
 
 function Prices({ eventId, tiers }: { eventId: string; tiers: Tier[] }) {
-  return <div className="max-w-2xl"><p className="mb-5 text-soft">New prices apply to new holds. Existing holds and bookings keep the price they were quoted.</p>{tiers.map((t) => <PriceRow key={t.id} eventId={eventId} tier={t} />)}</div>;
+  return <div className="max-w-2xl"><p className="mb-5 text-soft">New prices apply to new holds. Existing holds and bookings keep the price they were quoted.</p>{tiers.map((t) => <PriceRow key={t.id} eventId={eventId} tier={t} />)}<AddZone eventId={eventId} full={tiers.length >= 6} /></div>;
+}
+
+function AddZone({ eventId, full }: { eventId: string; full: boolean }) {
+  const refresh = useRefresh();
+  const [name, setName] = useState('');
+  const [dollars, setDollars] = useState('');
+  const add = useMutation({
+    mutationFn: () => api.admin.addTier(eventId, { name, priceCents: Math.round(Number(dollars) * 100) }),
+    onSuccess: async () => { await refresh(); toast.success(`${name} added. Move seats into it on the Seats and zones tab.`); setName(''); setDollars(''); },
+    onError: (e) => toast.error(e.message),
+  });
+  if (full) return <p className="border-t border-line py-4 text-sm text-soft">An event can have up to six price zones.</p>;
+  return (
+    <form className="grid grid-cols-[1fr_7rem_auto] items-center gap-3 border-t border-line py-4" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
+      <Input aria-label="New zone name" placeholder="New price zone" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+      <Input aria-label="New zone price in dollars" placeholder="Price" type="number" min="0.5" max="50000" step="0.01" required value={dollars} onChange={(e) => setDollars(e.target.value)} />
+      <Button type="submit" variant="outline" busy={add.isPending}>Add</Button>
+    </form>
+  );
 }
 
 function PriceRow({ eventId, tier }: { eventId: string; tier: Tier }) {
   const refresh = useRefresh();
   const [name, setName] = useState(tier.name);
-  const [dollars, setDollars] = useState(String(tier.priceCents / 100));
+  const [dollars, setDollars] = useState(String(tier.basePriceCents / 100));
   const cents = Math.round(Number(dollars) * 100);
   const save = useMutation({ mutationFn: () => api.admin.reprice(eventId, tier.id, { name, priceCents: cents }), onSuccess: async () => { await refresh(); toast.success(`${name} is now ${money(cents)}`); }, onError: (e) => toast.error(e.message) });
   return (
     <form className="grid grid-cols-[1fr_7rem_auto] items-center gap-3 border-t border-line py-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
       <Input aria-label="Tier name" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
       <Input aria-label="Price in dollars" type="number" min="0.5" max="50000" step="0.01" required value={dollars} onChange={(e) => setDollars(e.target.value)} />
-      <Button type="submit" variant="outline" busy={save.isPending} disabled={name === tier.name && cents === tier.priceCents}>Save</Button>
+      <Button type="submit" variant="outline" busy={save.isPending} disabled={name === tier.name && cents === tier.basePriceCents}>Save</Button>
     </form>
   );
 }
 
-function Seats({ eventId }: { eventId: string }) {
+function Seats({ eventId, tiers }: { eventId: string; tiers: Tier[] }) {
   const refresh = useRefresh();
   const map = useQuery({ queryKey: ['admin', 'seat-map', eventId], queryFn: () => api.admin.seatMap(eventId) });
   const { states } = useSeatStates(eventId);
@@ -192,6 +214,16 @@ function Seats({ eventId }: { eventId: string }) {
     onSuccess: async ({ changed }, blocked) => { setSelected(new Set()); await refresh(); toast.success(`${plural(changed, 'seat')} ${blocked ? 'taken off sale' : 'back on sale'}`); },
     onError: (e) => toast.error(e.message),
   });
+  const move = useMutation({
+    mutationFn: (tier: Tier) => api.admin.moveSeats(eventId, tier.id, [...selected]),
+    onSuccess: async ({ changed }, tier) => { setSelected(new Set()); await refresh(); toast.success(`${plural(changed, 'seat')} moved to ${tier.name}, ${money(tier.priceCents)}`); },
+    onError: (e) => toast.error(e.message),
+  });
+  const pickSection = (code: string) => setSelected((c) => {
+    const n = new Set(c);
+    map.data?.seats.forEach((s) => { const state = states.get(s.id) ?? 'available'; if (s.s === code && (state === 'available' || state === 'blocked')) n.add(s.id); });
+    return n;
+  });
   const toggle = (s: Seat) => setSelected((c) => { const n = new Set(c); if (!n.delete(s.id)) n.add(s.id); return n; });
   if (map.error) return <ErrorState error={map.error} retry={() => map.refetch()} />;
   if (!map.data) return <Skeleton className="h-[560px]" />;
@@ -200,7 +232,10 @@ function Seats({ eventId }: { eventId: string }) {
   return (
     <>
       <div className="mb-4 flex min-h-11 flex-wrap items-center gap-3">
-        <p className="mr-auto text-soft">{selected.size ? `${plural(selected.size, 'seat')} selected` : 'Select seats to take them off sale or put them back. Sold and held seats cannot be changed.'}</p>
+        <p className="mr-auto text-soft">{selected.size ? `${plural(selected.size, 'seat')} selected` : 'Select seats to change their price zone or take them off sale. Sold and held seats cannot be changed.'}</p>
+        <Select aria-label="Select a whole section" className="w-auto" value="" onChange={(e) => pickSection(e.target.value)}><option value="">Select a section</option>{map.data.sections.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}</Select>
+        {selected.size > 0 && <Button variant="ghost" onClick={() => setSelected(new Set())}>Clear</Button>}
+        <Select aria-label="Move selected seats to a price zone" className="w-auto" value="" disabled={!selected.size || move.isPending} onChange={(e) => { const tier = tiers.find((t) => t.id === e.target.value); if (tier) move.mutate(tier); }}><option value="">Move to zone</option>{tiers.map((t) => <option key={t.id} value={t.id}>{t.name}, {money(t.priceCents)}</option>)}</Select>
         <Button variant="outline" disabled={selected.size === off} busy={block.isPending} onClick={() => block.mutate(true)}>Take off sale</Button>
         <Button variant="outline" disabled={!off} busy={block.isPending} onClick={() => block.mutate(false)}>Put back on sale</Button>
       </div>

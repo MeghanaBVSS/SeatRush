@@ -1,19 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { CircleAlert, CircleCheck } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ErrorState, Skeleton } from '@/components/states';
 import { api } from '@/lib/api';
 import type { Overview as Data } from '@/lib/types';
 import { useTitle } from '@/lib/useTitle';
 import { cn, count, money } from '@/lib/utils';
+import { axis, compact, GRID, LIME, minute, Panel, RED, shortDay, Stat, Table, Tip } from './shared';
 
-const LIME = '#5f7f12';
-const RED = '#d1495b';
-const axis = { tick: { fill: '#5a5a4f', fontSize: 12 }, tickLine: false, axisLine: false } as const;
-const shortDay = (iso: string) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(iso));
-const minute = (iso: string) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
-const compact = (cents: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(cents / 100);
 
 export default function Overview() {
   useTitle('Admin overview');
@@ -26,14 +20,14 @@ export default function Overview() {
   return (
     <>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-3xl font-extrabold sm:text-4xl">Overview</h1>
+        <h1 className="text-4xl sm:text-5xl">Overview</h1>
         <p className="text-sm text-soft" role="status">{error ? 'Connection lost, showing the last numbers' : `Updated ${new Date(data.at).toLocaleTimeString('en-US')}`}</p>
       </div>
 
       <section aria-label="Key figures" className="mt-6 grid border-t border-ink lg:grid-cols-[1.600fr_repeat(3,1fr)]">
         <div className="border-b border-line py-5 lg:pr-8">
           <p className="text-sm font-semibold text-soft">Revenue from confirmed bookings</p>
-          <p className="tnum mt-1 font-display text-5xl font-extrabold tracking-tight sm:text-6xl">{money(t.revenueCents)}</p>
+          <p className="tnum mt-1 font-display text-5xl tracking-tight sm:text-6xl">{money(t.revenueCents)}</p>
           <p className="mt-2 text-sm text-soft">{money(t.refundedCents)} refunded</p>
         </div>
         <Stat label="Confirmed bookings" value={count(t.confirmedBookings)} note={`${count(t.cancelledBookings)} cancelled`} />
@@ -45,7 +39,7 @@ export default function Overview() {
         <Panel title="Revenue per day" note="Last 14 days, by booking date (UTC)" table={<Table head={['Day', 'Revenue', 'Bookings', 'Cancellations']} rows={data.daily.map((d) => [shortDay(d.day), money(d.revenueCents), count(d.bookings), count(d.cancellations)])} />}>
           <ResponsiveContainer width="100%" height={260}>
             <AreaChart data={data.daily} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="#e9e5d8" />
+              <CartesianGrid vertical={false} stroke={GRID} />
               <XAxis dataKey="day" tickFormatter={shortDay} minTickGap={36} {...axis} />
               <YAxis tickFormatter={compact} width={54} {...axis} />
               <Tooltip cursor={{ stroke: '#12130f', strokeWidth: 1 }} content={<Tip format={money} names={{ revenueCents: 'Revenue' }} />} />
@@ -57,10 +51,10 @@ export default function Overview() {
         <Panel title="Bookings per minute" note="Last 30 minutes" legend={[['Bookings', LIME], ['Failed payments', RED]]} table={<Table head={['Minute', 'Bookings', 'Failed payments']} rows={data.live.map((d) => [minute(d.minute), count(d.bookings), count(d.failures)])} />}>
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={data.live} margin={{ top: 8, right: 0, left: 0, bottom: 0 }} barCategoryGap={2}>
-              <CartesianGrid vertical={false} stroke="#e9e5d8" />
+              <CartesianGrid vertical={false} stroke={GRID} />
               <XAxis dataKey="minute" tickFormatter={minute} minTickGap={50} {...axis} />
               <YAxis allowDecimals={false} width={32} domain={[0, (max: number) => Math.max(4, max)]} {...axis} />
-              <Tooltip cursor={{ fill: '#e9e5d8' }} content={<Tip format={count} names={{ bookings: 'Bookings', failures: 'Failed payments' }} />} />
+              <Tooltip cursor={{ fill: GRID }} content={<Tip format={count} names={{ bookings: 'Bookings', failures: 'Failed payments' }} />} />
               <Bar dataKey="bookings" stackId="a" fill={LIME} stroke="#fff" strokeWidth={1} isAnimationActive={false} />
               <Bar dataKey="failures" stackId="a" fill={RED} stroke="#fff" strokeWidth={1} isAnimationActive={false} />
             </BarChart>
@@ -103,50 +97,6 @@ export default function Overview() {
   );
 }
 
-function Stat({ label, value, note }: { label: string; value: string; note: string }) {
-  return (
-    <div className="border-b border-line py-5 lg:border-l lg:pl-6">
-      <p className="text-sm font-semibold text-soft">{label}</p>
-      <p className="tnum mt-1 font-display text-3xl font-bold">{value}</p>
-      <p className="mt-1 text-sm text-soft">{note}</p>
-    </div>
-  );
-}
-
-function Panel({ title, note, legend, table, children }: { title: string; note: string; legend?: [string, string][]; table?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="min-w-0 rounded-lg border border-line bg-surface p-5 sm:p-6" aria-label={title}>
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-        <div><h2 className="text-lg leading-tight font-bold">{title}</h2><p className="text-sm text-soft">{note}</p></div>
-        {legend && <ul className="flex gap-4 text-sm">{legend.map(([name, color]) => <li key={name} className="flex items-center gap-1.5"><span className="size-2.5 rounded-xs" style={{ background: color }} aria-hidden />{name}</li>)}</ul>}
-      </div>
-      {children}
-      {table && <details className="mt-3 text-sm"><summary className="cursor-pointer font-semibold text-soft hover:text-ink">Show as table</summary><div className="mt-3 max-h-64 overflow-auto">{table}</div></details>}
-    </section>
-  );
-}
-
-function Table({ head, rows }: { head: string[]; rows: string[][] }) {
-  return (
-    <table className="tnum w-full text-left">
-      <thead><tr>{head.map((h, i) => <th key={h} className={cn('sticky top-0 bg-surface py-1.5 font-semibold', i && 'text-right')}>{h}</th>)}</tr></thead>
-      <tbody>{rows.map((r) => <tr key={r[0]} className="border-t border-line">{r.map((c, i) => <td key={i} className={cn('py-1.5', i && 'text-right')}>{c}</td>)}</tr>)}</tbody>
-    </table>
-  );
-}
-
-interface TipProps { active?: boolean; label?: string; payload?: { dataKey: string; value: number; color: string }[] }
-function Tip({ active, payload, label, ...own }: TipProps & { format: (v: number) => string; names: Record<string, string> }) {
-  if (!active || !payload?.length) return null;
-  const raw = String(label);
-  return (
-    <div className="rounded-md bg-ink px-3 py-2 text-sm text-paper shadow-lg">
-      <p className="opacity-70">{raw.length === 10 ? shortDay(raw) : minute(raw)}</p>
-      {payload.map((p) => <p key={p.dataKey} className="tnum mt-0.5 flex items-center gap-2"><span className="size-2 rounded-xs" style={{ background: p.color }} aria-hidden /><strong>{own.format(p.value)}</strong>{own.names[p.dataKey]}</p>)}
-    </div>
-  );
-}
-
 function Health({ totals: t }: { totals: Data['totals'] }) {
   const rows: [string, number, boolean][] = [
     ['Failed payments, 24 hours', t.paymentFailures24h, false], ['Refunds in progress', t.pendingRefunds, false],
@@ -155,7 +105,7 @@ function Health({ totals: t }: { totals: Data['totals'] }) {
   const trouble = rows.some(([, , bad]) => bad);
   return (
     <section className="rounded-lg border border-line bg-surface p-5 sm:p-6" aria-label="System health">
-      <h2 className="flex items-center gap-2 text-lg font-bold">{trouble ? <CircleAlert className="size-5 text-bad" aria-hidden /> : <CircleCheck className="size-5 text-good" aria-hidden />}{trouble ? 'Needs attention' : 'Running normally'}</h2>
+      <h2 className="flex items-center gap-2 text-lg">{trouble ? <CircleAlert className="size-5 text-bad" aria-hidden /> : <CircleCheck className="size-5 text-good" aria-hidden />}{trouble ? 'Needs attention' : 'Running normally'}</h2>
       <dl className="mt-3">{rows.map(([k, v, bad]) => <div key={k} className="flex justify-between border-t border-line py-2 text-[15px]"><dt className="text-soft">{k}</dt><dd className={cn('tnum font-semibold', bad && 'text-bad')}>{count(v)}</dd></div>)}</dl>
     </section>
   );

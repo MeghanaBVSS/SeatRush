@@ -18,7 +18,7 @@ export default function Events() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-extrabold sm:text-4xl">Events</h1>
+        <h1 className="text-4xl sm:text-5xl">Events</h1>
         <div className="flex gap-2"><Input aria-label="Filter events" placeholder="Filter" className="w-40 sm:w-56" value={filter} onChange={(e) => setFilter(e.target.value)} /><Button asChild><Link to="/admin/events/new"><Plus />New event</Link></Button></div>
       </div>
       {error ? <div className="mt-8"><ErrorState error={error} retry={() => refetch()} /></div> : !rows ? <Skeleton className="mt-8 h-96" /> : (
