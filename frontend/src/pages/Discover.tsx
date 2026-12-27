@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Search, X } from 'lucide-react';
+import { Search, X, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CATEGORY, EventCard, EventCardSkeleton } from '@/components/event';
@@ -46,6 +46,8 @@ export default function Discover() {
   if (category) request.set('category', category);
   if (params.get('city')) request.set('city', params.get('city')!);
   if (params.get('max')) request.set('maxPriceCents', params.get('max')!);
+  if (params.get('seats')) request.set('seats', params.get('seats')!);
+  if (params.has('sale')) request.set('flash', 'true');
   const window_ = DAYS[params.get('when') ?? ''];
   if (window_) {
     const until = new Date();
@@ -56,22 +58,23 @@ export default function Discover() {
 
   const events = useQuery({ queryKey: ['events', request.toString()], queryFn: () => api.events(request), placeholderData: keepPreviousData });
   const cities = useQuery({ queryKey: ['cities'], queryFn: api.cities, staleTime: 300_000 });
-  const filtered = ['q', 'category', 'city', 'max', 'when'].some((k) => params.has(k));
+  const filtered = ['q', 'category', 'city', 'max', 'when', 'seats', 'sale'].some((k) => params.has(k));
   const pages = Math.ceil((events.data?.total ?? 0) / SIZE);
 
   return (
     <div className="shell pt-10">
-      <h1 className="text-4xl font-extrabold sm:text-6xl">{category ? CATEGORY[category] : 'All events'}</h1>
+      <h1 className="text-5xl leading-none sm:text-8xl">{category ? CATEGORY[category] : 'All events'}</h1>
 
       <div className="mt-8 flex flex-wrap gap-2" role="group" aria-label="Category">
         {([null, ...Object.keys(CATEGORY)] as (Category | null)[]).map((c) => (
-          <button key={c ?? 'all'} type="button" aria-pressed={category === c} onClick={() => set('category', c)} className={cn('h-10 rounded-md border px-4 text-[15px] font-semibold transition-colors', category === c ? 'border-ink bg-ink text-white' : 'border-line bg-surface hover:border-ink')}>
+          <button key={c ?? 'all'} type="button" aria-pressed={category === c} onClick={() => set('category', c)} className={cn('h-10 rounded-md border px-4 text-[15px] font-semibold transition-colors', category === c ? 'border-ink bg-ink text-paper' : 'border-line bg-surface hover:border-ink')}>
             {c ? CATEGORY[c] : 'Everything'}
           </button>
         ))}
+        <button type="button" aria-pressed={params.has('sale')} onClick={() => set('sale', params.has('sale') ? null : '1')} className={cn('flex h-10 items-center gap-1.5 rounded-md border px-4 text-[15px] font-semibold transition-colors', params.has('sale') ? 'border-accent bg-accent text-on-accent' : 'border-line bg-surface hover:border-ink')}><Zap className="size-4" aria-hidden />Flash sales</button>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
+      <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_1fr]">
         <div className="relative col-span-2 lg:col-span-1">
           <Search className="absolute top-3.5 left-3.5 size-4 text-soft" aria-hidden />
           <Input type="search" aria-label="Search events" placeholder="Artist, team, film or city" className="pl-10" value={text} onChange={(e) => setText(e.target.value)} />
@@ -88,7 +91,11 @@ export default function Discover() {
           <option value="">Any price</option>
           {[25, 50, 75].map((p) => <option key={p} value={p * 100}>Under ${p}</option>)}
         </Select>
-        <Select aria-label="Sort by" value={params.get('sort') ?? 'date'} onChange={(e) => set('sort', e.target.value === 'date' ? null : e.target.value)}>
+        <Select aria-label="Seats needed" value={params.get('seats') ?? ''} onChange={(e) => set('seats', e.target.value)}>
+          <option value="">Any group size</option>
+          {[2, 4, 6, 8].map((n) => <option key={n} value={n}>{n} seats or more</option>)}
+        </Select>
+        <Select aria-label="Sort by" className="max-lg:col-span-2" value={params.get('sort') ?? 'date'} onChange={(e) => set('sort', e.target.value === 'date' ? null : e.target.value)}>
           <option value="date">Soonest first</option>
           <option value="popular">Most popular</option>
           <option value="price-asc">Lowest price</option>

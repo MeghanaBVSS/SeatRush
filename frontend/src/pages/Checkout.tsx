@@ -10,7 +10,7 @@ import { api, ApiError } from '@/lib/api';
 import type { Reservation } from '@/lib/types';
 import { useCountdown } from '@/lib/useCountdown';
 import { useTitle } from '@/lib/useTitle';
-import { clock, cn, dateLong, money, plural, time } from '@/lib/utils';
+import { clock, cn, dateLong, money, plural, time, uuid } from '@/lib/utils';
 
 const StripeForm = lazy(() => import('@/components/stripe-form'));
 
@@ -58,7 +58,7 @@ export default function Checkout() {
       <Timer left={left ?? r.remainingMs} />
       <div className="mt-8 grid gap-10 lg:grid-cols-[1.350fr_1fr] lg:gap-16">
         <section aria-labelledby="pay">
-          <h1 id="pay" className="text-4xl font-extrabold sm:text-5xl">Pay for your seats</h1>
+          <h1 id="pay" className="text-4xl font-medium sm:text-5xl">Pay for your seats</h1>
           <Payment reservation={r} />
         </section>
 
@@ -66,7 +66,7 @@ export default function Checkout() {
           <div className="overflow-hidden rounded-lg border border-line bg-surface">
             {event.data ? <EventImage image={event.data.event.imageKey} className="aspect-[5/2] w-full" /> : <Skeleton className="aspect-[5/2] w-full rounded-none" />}
             <div className="p-6">
-              <h2 className="text-2xl leading-tight font-bold">{r.eventTitle}</h2>
+              <h2 className="text-2xl leading-tight font-medium">{r.eventTitle}</h2>
               {event.data && <p className="mt-1.5 text-soft">{dateLong(event.data.event.startsAt, event.data.event.timeZone)}, {time(event.data.event.startsAt, event.data.event.timeZone)}<br />{event.data.event.venueName}, {event.data.event.city}</p>}
             </div>
             <div className="tear" />
@@ -76,7 +76,7 @@ export default function Checkout() {
                   <li key={s.id} className="flex justify-between gap-4"><span><span className="font-semibold">{s.section}</span><span className="block text-sm text-soft">Row {s.row}, seat {s.number}</span></span><span className="tnum">{money(s.priceCents)}</span></li>
                 ))}
               </ul>
-              <p className="mt-5 flex items-baseline justify-between border-t border-line pt-4"><span className="font-semibold">Total</span><span className="tnum font-display text-3xl font-bold">{money(r.totalCents)}</span></p>
+              <p className="mt-5 flex items-baseline justify-between border-t border-line pt-4"><span className="font-semibold">Total</span><span className="tnum font-display text-3xl font-medium">{money(r.totalCents)}</span></p>
               <p className="mt-1 text-sm text-soft">No fees are added.</p>
             </div>
           </div>
@@ -95,9 +95,9 @@ function Timer({ left }: { left: number }) {
   const urgent = left <= 60_000;
   const announced = left <= 30_000 ? '30 seconds left to pay' : urgent ? 'One minute left to pay' : '';
   return (
-    <div className={cn('flex items-center justify-between gap-4 rounded-md px-5 py-3.5 transition-colors', urgent ? 'bg-[#fbe4e2] text-bad' : 'bg-violet-wash text-violet-deep')}>
+    <div className={cn('flex items-center justify-between gap-4 rounded-md px-5 py-3.5 transition-colors', urgent ? 'bg-bad-wash text-bad' : 'bg-accent-wash text-accent-text')}>
       <p className="font-semibold">{urgent ? 'Almost out of time' : 'Your seats are on hold'}</p>
-      <p role="timer" aria-label={`${clock(left)} remaining`} className="tnum font-display text-3xl leading-none font-bold">{clock(left)}</p>
+      <p role="timer" aria-label={`${clock(left)} remaining`} className="tnum font-display text-3xl leading-none font-medium">{clock(left)}</p>
       <span className="sr-only" aria-live="assertive">{announced}</span>
     </div>
   );
@@ -109,7 +109,7 @@ function Payment({ reservation }: { reservation: Reservation }) {
   const [outcome, setOutcome] = useState('APPROVE');
   const [declined, setDeclined] = useState<string | null>(null);
   // One key per try: network retries repeat the same payment, and a new try after a decline starts a new one.
-  const key = useRef(crypto.randomUUID());
+  const key = useRef(uuid());
   const mock = config.data?.provider === 'mock';
 
   const pay = useMutation({
@@ -120,7 +120,7 @@ function Payment({ reservation }: { reservation: Reservation }) {
     onMutate: () => setDeclined(null),
     onSuccess: (p) => {
       if (p.status === 'FAILED') {
-        key.current = crypto.randomUUID();
+        key.current = uuid();
         setDeclined(p.failureReason ?? 'The payment did not go through.');
       } else navigate(`/payments/${p.id}`, { replace: true });
     },
@@ -155,13 +155,13 @@ function Payment({ reservation }: { reservation: Reservation }) {
 
   return (
     <form className="mt-8" onSubmit={(e) => { e.preventDefault(); pay.mutate(); }}>
-      <p className="flex gap-3 rounded-md border border-line bg-surface p-4 text-[15px]"><FlaskConical className="mt-0.5 size-5 shrink-0 text-violet" aria-hidden /><span><strong>Test payment.</strong> No card is needed and nothing is charged. Choose what the bank should answer.</span></p>
+      <p className="flex gap-3 rounded-md border border-line bg-surface p-4 text-[15px]"><FlaskConical className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden /><span><strong>Test payment.</strong> No card is needed and nothing is charged. Choose what the bank should answer.</span></p>
       <fieldset className="mt-5" disabled={pay.isPending}>
         <legend className="sr-only">Bank response</legend>
         <div className="grid gap-2.5">
           {OUTCOMES.map((o) => (
-            <label key={o.value} className={cn('flex items-start gap-3.5 rounded-md border bg-surface p-4 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-violet', outcome === o.value ? 'border-violet ring-1 ring-violet' : 'border-line hover:border-soft')}>
-              <input type="radio" name="outcome" value={o.value} checked={outcome === o.value} onChange={() => setOutcome(o.value)} className="mt-1 size-4 accent-violet outline-none" />
+            <label key={o.value} className={cn('flex items-start gap-3.5 rounded-md border bg-surface p-4 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent', outcome === o.value ? 'border-accent ring-1 ring-accent' : 'border-line hover:border-soft')}>
+              <input type="radio" name="outcome" value={o.value} checked={outcome === o.value} onChange={() => setOutcome(o.value)} className="mt-1 size-4 accent-accent outline-none" />
               <span><span className="block font-semibold">{o.label}</span><span className="block text-[15px] text-soft">{o.text}</span></span>
             </label>
           ))}

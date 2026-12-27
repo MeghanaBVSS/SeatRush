@@ -1,11 +1,11 @@
 import { Minus, Plus, Maximize2 } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { neighbour, type SeatStates } from '@/lib/seats';
-import type { Seat, SeatMap as MapData, SeatState, Section } from '@/lib/types';
+import type { Seat, SeatMap as MapData, SeatState, Section, Tier } from '@/lib/types';
 import { cn, money } from '@/lib/utils';
 
-const TIER_COLORS = ['#ffe3a3', '#f0b34d', '#c9822b', '#9a5f2b'];
-export const tierColor = (rank: number) => TIER_COLORS[rank - 1] ?? TIER_COLORS[3];
+const TIER_COLORS = ['#ffe9b8', '#f5c25c', '#dc9433', '#b56f2b', '#8e5632', '#6f4a3c'];
+export const tierColor = (rank: number) => TIER_COLORS[rank - 1] ?? TIER_COLORS[5];
 const MAX_ZOOM = 6;
 /** Below this many pixels per map unit seats are too small to tap, so sections are shown instead. */
 const SEATS_VISIBLE_FROM = 0.62;
@@ -196,7 +196,7 @@ export function SeatMap({ map, states, selected, onToggle, tierFilter = null, se
   const tip = hover && { ...hover, state: stateOf(hover.seat), tier: prices.get(hover.seat.t) };
 
   return (
-    <div className={cn('relative overflow-hidden select-none', className)}>
+    <div className={cn('relative overflow-hidden select-none', !showSeats && 'pb-7', className)}>
       <svg
         ref={svg}
         viewBox={`0 0 ${map.width} ${map.height}`}
@@ -213,8 +213,8 @@ export function SeatMap({ map, states, selected, onToggle, tierFilter = null, se
         onKeyDown={onKeyDown}
       >
         <g style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})`, transition: pointers.current.size ? undefined : 'transform 0.25s cubic-bezier(0.22,1,0.36,1)' }}>
-          <path d={map.stage.path} fill="#262330" stroke="#5a5568" strokeWidth={1.5} strokeLinejoin="round" />
-          <text x={map.stage.x} y={map.stage.y} textAnchor="middle" fill="#cfcbdb" fontSize={15} fontWeight={600} letterSpacing={3}>{map.stage.label}</text>
+          <path d={map.stage.path} fill="#1b1d17" stroke="#53574a" strokeWidth={1.5} strokeLinejoin="round" />
+          <text x={map.stage.x} y={map.stage.y} textAnchor="middle" fill="#cfcdbf" fontSize={15} fontWeight={600} letterSpacing={3}>{map.stage.label}</text>
           {map.sections.map((section) => (
             <SectionView
               key={section.code}
@@ -222,7 +222,7 @@ export function SeatMap({ map, states, selected, onToggle, tierFilter = null, se
               seats={bySection.get(section.code) ?? []}
               states={states}
               selected={selected}
-              price={prices.get(section.tierRank)?.priceCents ?? 0}
+              tiers={prices}
               cursor={cursor}
               tierFilter={tierFilter}
               showSeats={showSeats}
@@ -232,9 +232,9 @@ export function SeatMap({ map, states, selected, onToggle, tierFilter = null, se
       </svg>
 
       {tip && (
-        <div role="presentation" className="pointer-events-none absolute z-10 w-max -translate-x-1/2 -translate-y-[calc(100%+10px)] animate-fade rounded-md bg-white px-3 py-2 text-sm text-ink shadow-xl" style={{ left: tip.left, top: tip.top }}>
+        <div role="presentation" className="pointer-events-none absolute z-10 w-max -translate-x-1/2 -translate-y-[calc(100%+10px)] animate-fade rounded-md bg-ivory px-3 py-2 text-sm text-obsidian shadow-xl" style={{ left: tip.left, top: tip.top }}>
           <p className="font-semibold">{sectionNames.get(tip.seat.s)}</p>
-          <p className="text-soft">Row {tip.seat.r}, seat {tip.seat.n}{tip.seat.a && ', wheelchair space'}</p>
+          <p className="opacity-70">Row {tip.seat.r}, seat {tip.seat.n}{tip.seat.a && ', wheelchair space'}</p>
           <p className="mt-0.5 font-semibold">{describe(tip.state, tip.tier?.priceCents ?? 0)}</p>
         </div>
       )}
@@ -244,7 +244,7 @@ export function SeatMap({ map, states, selected, onToggle, tierFilter = null, se
         <ZoomButton label="Zoom out" onClick={() => zoomAt(1 / 1.5, { x: map.width / 2, y: map.height / 2 })}><Minus /></ZoomButton>
         <ZoomButton label="Show the whole venue" onClick={() => { setHover(null); setView(HOME); }}><Maximize2 /></ZoomButton>
       </div>
-      {!showSeats && <p className="pointer-events-none absolute inset-x-0 top-3 text-center text-sm text-house-soft">Seats left in each section. Tap one to look closer.</p>}
+      {!showSeats && <p className="pointer-events-none absolute inset-x-0 bottom-1 text-center text-sm text-house-soft max-sm:pr-16">Seats left per section. Tap to look closer.</p>}
       {overlay}
     </div>
   );
@@ -267,13 +267,15 @@ function group(seats: Seat[]) {
   return sections;
 }
 
-const SectionView = memo(function SectionView({ section, seats, states, selected, price, cursor, tierFilter, showSeats }: {
-  section: Section; seats: Seat[]; states: SeatStates; selected: ReadonlySet<number>; price: number; cursor: number; tierFilter: number | null; showSeats: boolean;
+const SectionView = memo(function SectionView({ section, seats, states, selected, tiers, cursor, tierFilter, showSeats }: {
+  section: Section; seats: Seat[]; states: SeatStates; selected: ReadonlySet<number>; tiers: ReadonlyMap<number, Tier>; cursor: number; tierFilter: number | null; showSeats: boolean;
 }) {
   if (!showSeats) {
-    const free = seats.filter((s) => !states.has(s.id) && !selected.has(s.id)).length;
+    const open = seats.filter((s) => !states.has(s.id) && !selected.has(s.id));
+    const free = open.length;
+    const price = Math.min(...(open.length ? open : seats).map((s) => tiers.get(s.t)?.priceCents ?? 0));
     const mine = seats.some((s) => selected.has(s.id));
-    const dim = (tierFilter !== null && tierFilter !== section.tierRank) || free === 0;
+    const dim = (tierFilter !== null && !open.some((s) => s.t === tierFilter)) || free === 0;
     return (
       <g
         data-section={section.code}
@@ -285,13 +287,13 @@ const SectionView = memo(function SectionView({ section, seats, states, selected
         opacity={dim ? 0.3 : 1}
       >
         <path d={section.outline} fill={tierColor(section.tierRank)} stroke={mine ? '#fff' : 'transparent'} strokeWidth={mine ? 5 : 3} />
-        <text x={section.labelX} y={section.labelY + 7} textAnchor="middle" fill="#17161c" fontSize={21} fontWeight={700}>{free}</text>
+        <text x={section.labelX} y={section.labelY + 7} textAnchor="middle" fill="#0b0c0a" fontSize={21} fontWeight={700}>{free}</text>
       </g>
     );
   }
   return (
     <g data-section={section.code}>
-      <path d={section.outline} fill="#1c1a24" stroke="#34313f" strokeWidth={1} />
+      <path d={section.outline} fill="#141511" stroke="#2f3229" strokeWidth={1} />
       {seats.map((seat) => (
         <SeatDot
           key={seat.id}
@@ -299,7 +301,7 @@ const SectionView = memo(function SectionView({ section, seats, states, selected
           state={selected.has(seat.id) ? 'selected' : (states.get(seat.id) ?? 'available')}
           dim={tierFilter !== null && tierFilter !== seat.t}
           sectionName={section.name}
-          price={price}
+          price={tiers.get(seat.t)?.priceCents ?? 0}
           tabbable={cursor === seat.id}
         />
       ))}
@@ -326,9 +328,9 @@ const SeatDot = memo(function SeatDot({ seat, state, dim, sectionName, price, ta
       <rect x={seat.x - 9.5} y={seat.y - 9.5} width={19} height={19} fill="transparent" />
       <circle className="focus" cx={seat.x} cy={seat.y} r={10.5} />
       <circle className="dot" cx={seat.x} cy={seat.y} r={state === 'selected' ? 8.5 : state === 'booked' ? 5 : 7} />
-      {state === 'selected' && <path d={`M${seat.x - 3.4} ${+seat.y + 0.2} l2.400 2.500 l4.400 -5`} fill="none" stroke="#fff" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />}
-      {state === 'blocked' && <path d={`M${seat.x - 3.5} ${seat.y - 3.5} l7 7 m0 -7 l-7 7`} stroke="#5d5969" strokeWidth={1.6} strokeLinecap="round" />}
-      {seat.a && state === 'available' && <circle cx={seat.x} cy={seat.y} r={3} fill="#15141b" />}
+      {state === 'selected' && <path d={`M${seat.x - 3.4} ${+seat.y + 0.2} l2.400 2.500 l4.400 -5`} fill="none" stroke="#0b0c0a" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />}
+      {state === 'blocked' && <path d={`M${seat.x - 3.5} ${seat.y - 3.5} l7 7 m0 -7 l-7 7`} stroke="#5c6052" strokeWidth={1.6} strokeLinecap="round" />}
+      {seat.a && state === 'available' && <circle cx={seat.x} cy={seat.y} r={3} fill="#0b0c0a" />}
     </g>
   );
 });

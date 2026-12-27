@@ -59,22 +59,22 @@ export default function WaitingRoom() {
   const progress = waiting && start.current ? 1 - (status.position - 1) / Math.max(1, start.current) : 0;
 
   return (
-    <div className="grid min-h-dvh bg-house text-white lg:grid-cols-2">
+    <div className="grid min-h-dvh bg-house text-ivory lg:grid-cols-2">
       <div className="flex flex-col p-6 sm:p-10">
         <div className="flex items-center justify-between"><Logo light /><Link to={`/events/${slug}`} className="flex items-center gap-1.5 text-sm text-house-soft hover:text-white"><ArrowLeft className="size-4" />Event details</Link></div>
         <main className="flex max-w-lg flex-1 flex-col justify-center py-14">
           {status?.state === 'SOLD_OUT' ? (
             <>
-              <h1 className="text-5xl font-extrabold sm:text-6xl">Sold out</h1>
+              <h1 className="text-5xl font-medium sm:text-6xl">Sold out</h1>
               <p className="mt-4 text-lg text-house-soft">Every seat has been booked. Cancelled tickets go back on sale, so it can be worth checking again.</p>
               <Button asChild className="mt-8 self-start" size="lg"><Link to="/events">Find another event</Link></Button>
             </>
           ) : (
             <>
               <h1 className="text-xl font-semibold tracking-normal text-house-soft" style={{ fontFamily: 'var(--font-sans)' }}>{waiting ? 'Your place in line' : 'Joining the waiting room'}</h1>
-              <p aria-live="polite" className="tnum mt-1 font-display text-[clamp(6rem,17vw,11rem)] leading-[0.900] font-extrabold tracking-tighter">{waiting ? count(status.position) : <span className="opacity-30">…</span>}</p>
+              <p aria-live="polite" className="tnum mt-1 font-display text-[clamp(6rem,17vw,11rem)] leading-[0.900] font-medium tracking-tighter">{waiting ? count(status.position) : <span className="opacity-30">…</span>}</p>
               <div className="mt-8 h-1.5 overflow-hidden rounded-full bg-house-line" role="progressbar" aria-label="Queue progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
-                <div className="h-full rounded-full bg-violet transition-[width] duration-1000 ease-out-quint" style={{ width: `${Math.max(3, progress * 100)}%` }} />
+                <div className="h-full rounded-full bg-accent transition-[width] duration-1000 ease-out-quint" style={{ width: `${Math.max(3, progress * 100)}%` }} />
               </div>
               <dl className="mt-6 grid grid-cols-2 gap-6">
                 <div><dt className="text-sm text-house-soft">Estimated wait</dt><dd className="mt-0.5 text-lg font-semibold">{!waiting ? 'Working it out' : status.estimatedWaitSeconds == null ? 'When someone leaves' : wait(status.estimatedWaitSeconds)}</dd></div>
@@ -92,7 +92,7 @@ export default function WaitingRoom() {
           <>
             <EventImage image={e.imageKey} large className="absolute inset-0 size-full" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
-            <div className="absolute bottom-10 left-10 max-w-md"><p className="text-3xl leading-tight font-bold" style={{ fontFamily: 'var(--font-display)' }}>{e.title}</p><p className="mt-2 text-white/85">{dateLong(e.startsAt, e.timeZone)}, {e.venueName}</p></div>
+            <div className="absolute bottom-10 left-10 max-w-md"><p className="text-3xl leading-tight font-medium" style={{ fontFamily: 'var(--font-display)' }}>{e.title}</p><p className="mt-2 text-white/85">{dateLong(e.startsAt, e.timeZone)}, {e.venueName}</p></div>
           </>
         )}
       </div>

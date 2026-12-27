@@ -9,7 +9,7 @@ import { Button } from './ui/button';
 export default function StripeForm({ publishableKey, clientSecret, amount, onDone }: { publishableKey: string; clientSecret: string; amount: number; onDone: () => void }) {
   const stripe = useMemo(() => loadStripe(publishableKey), [publishableKey]);
   return (
-    <Elements stripe={stripe} options={{ clientSecret, appearance: { theme: 'stripe', variables: { colorPrimary: '#5b2bff', colorText: '#17161c', borderRadius: '6px' } } }}>
+    <Elements stripe={stripe} options={{ clientSecret, appearance: { theme: 'night', variables: { colorPrimary: '#c6ff3d', colorBackground: '#141511', colorText: '#f4f1e8', borderRadius: '6px' } } }}>
       <Form amount={amount} onDone={onDone} />
     </Elements>
   );

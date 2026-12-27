@@ -7,7 +7,7 @@ const map: MapData = {
   eventId: 'e', width: 100, height: 100, stage: { path: 'M0 0 H10', label: 'STAGE', x: 5, y: 5 },
   sections: [{ code: 'A', name: 'Front', tierRank: 1, outline: 'M0 0 H50 V50 Z', labelX: 25, labelY: 25 }],
   seats: [1, 2, 3].map((n) => ({ id: n, s: 'A', r: 'A', n, x: n * 20, y: 40, t: 1, a: n === 3 })),
-  tiers: [{ id: 't', name: 'Premium', rank: 1, priceCents: 9000, available: 2 }],
+  tiers: [{ id: 't', name: 'Premium', rank: 1, priceCents: 9000, basePriceCents: 5000, available: 2 }],
 };
 let width = 600;
 

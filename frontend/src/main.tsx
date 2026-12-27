@@ -19,8 +19,12 @@ import NotFound from './pages/NotFound';
 import PaymentResult from './pages/PaymentResult';
 import SeatSelection from './pages/SeatSelection';
 import SignIn from './pages/SignIn';
+import TicketCheck from './pages/TicketCheck';
+import ReceivedTicket from './pages/ReceivedTicket';
+import AcceptTransfer from './pages/AcceptTransfer';
 import WaitingRoom from './pages/WaitingRoom';
 
+const Gate = lazy(() => import('./pages/Gate'));
 const Overview = lazy(() => import('./pages/admin/Overview'));
 const Events = lazy(() => import('./pages/admin/Events'));
 const EventEditor = lazy(() => import('./pages/admin/EventEditor'));
@@ -59,6 +63,9 @@ const router = createBrowserRouter([
       { path: '/payments/:id', element: <Guard><PaymentResult /></Guard> },
       { path: '/account', element: <Guard><Account /></Guard> },
       { path: '/account/bookings/:id', element: <Guard><Booking /></Guard> },
+      { path: '/tickets/accept', element: <AcceptTransfer /> },
+      { path: '/tickets/:id', element: <Guard><ReceivedTicket /></Guard> },
+      { path: '/t', element: <TicketCheck /> },
       { path: '/login', element: <SignIn mode="login" /> },
       { path: '/register', element: <SignIn mode="register" /> },
       { path: '/credits', element: <Credits /> },
@@ -67,6 +74,7 @@ const router = createBrowserRouter([
   },
   { path: '/events/:slug/queue', element: <Guard><WaitingRoom /></Guard> },
   { path: '/events/:slug/seats', element: <Guard><SeatSelection /></Guard> },
+  { path: '/gate', element: <Guard><Gate /></Guard> },
   {
     path: '/admin',
     element: <Guard admin><AdminLayout /></Guard>,

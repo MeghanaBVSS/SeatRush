@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, LayoutDashboard, LogOut, Menu, Search, Ticket, User, X } from 'lucide-react';
+import { Bell, Heart, LayoutDashboard, LogOut, Menu, ScanLine, Search, Ticket, User, X } from 'lucide-react';
 import { DropdownMenu, Popover } from 'radix-ui';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router-dom';
@@ -11,10 +11,10 @@ import { Button } from './ui/button';
 
 export function Logo({ light }: { light?: boolean }) {
   return (
-    <Link to="/" className={cn('flex items-center gap-2 font-display text-[22px] font-extrabold tracking-tight', light && 'text-white')} aria-label="SeatRush home">
+    <Link to="/" className={cn('flex items-center gap-2 text-[21px] font-semibold tracking-tight', light && 'text-ivory')} aria-label="SeatRush home">
       <svg viewBox="0 0 26 18" className="h-[18px] w-[26px]" aria-hidden>
-        <path d="M0 0h26v5.600a3.400 3.400 0 0 0 0 6.800V18H0v-5.600a3.400 3.400 0 0 0 0-6.800z" fill="var(--color-violet)" />
-        <path d="M9 4v10" stroke="#fff" strokeWidth="2" strokeDasharray="2 2" />
+        <path d="M0 0h26v5.600a3.400 3.400 0 0 0 0 6.800V18H0v-5.600a3.400 3.400 0 0 0 0-6.800z" fill="var(--color-accent)" />
+        <path d="M9 4v10" stroke="var(--color-on-accent)" strokeWidth="2" strokeDasharray="2 2" />
       </svg>
       SeatRush
     </Link>
@@ -32,8 +32,8 @@ export function Layout() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <a href="#main" className="absolute left-4 z-50 -translate-y-20 rounded-md bg-ink px-4 py-2 text-white focus:translate-y-3">Skip to content</a>
-      <header className="sticky top-0 z-40 border-b border-line bg-paper">
+      <a href="#main" className="absolute left-4 z-50 -translate-y-20 rounded-md bg-accent px-4 py-2 font-semibold text-on-accent focus:translate-y-3">Skip to content</a>
+      <header className="sticky top-0 z-40 border-b border-line bg-paper/92 backdrop-blur-md">
         <div className="shell flex h-16 items-center gap-8">
           <Logo />
           <nav aria-label="Categories" className="hidden gap-6 md:flex">
@@ -57,7 +57,7 @@ export function Layout() {
         </div>
         {menu && (
           <nav aria-label="Menu" className="shell animate-fade border-t border-line pt-2 pb-6 md:hidden">
-            {NAV.map((item) => <Link key={item.key} to={item.to} className="block border-b border-line py-3.5 font-display text-2xl font-bold">{item.label}</Link>)}
+            {NAV.map((item) => <Link key={item.key} to={item.to} className="block border-b border-line py-3.5 font-display text-3xl">{item.label}</Link>)}
             {!account && (
               <div className="mt-5 grid grid-cols-2 gap-3">
                 <Button asChild variant="outline"><Link to="/login">Sign in</Link></Button>
@@ -91,15 +91,17 @@ function AccountMenu() {
   const item = 'flex cursor-pointer items-center gap-2.5 rounded-sm px-3 py-2.5 text-[15px] outline-none data-highlighted:bg-sand [&_svg]:size-4 [&_svg]:text-soft';
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger className="ml-1 grid size-9 place-items-center rounded-full bg-ink text-sm font-semibold text-white" aria-label={`Account menu for ${account!.fullName}`}>
+      <DropdownMenu.Trigger className="ml-1 grid size-9 place-items-center rounded-full bg-ink text-sm font-semibold text-paper" aria-label={`Account menu for ${account!.fullName}`}>
         {account!.fullName.charAt(0).toUpperCase()}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align="end" sideOffset={8} className="z-50 w-60 animate-fade rounded-md border border-line bg-surface p-1.5 shadow-xl">
+        <DropdownMenu.Content align="end" sideOffset={8} className="z-50 w-60 animate-fade rounded-md border border-line bg-surface p-1.5 text-ink shadow-xl">
           <p className="truncate px-3 pt-2 font-semibold">{account!.fullName}</p>
           <p className="truncate px-3 pb-2.5 text-sm text-soft">{account!.email}</p>
           <DropdownMenu.Item asChild><Link to="/account" className={item}><Ticket />My tickets</Link></DropdownMenu.Item>
+          <DropdownMenu.Item asChild><Link to="/account?tab=saved" className={item}><Heart />Saved events</Link></DropdownMenu.Item>
           <DropdownMenu.Item asChild><Link to="/account?tab=profile" className={item}><User />Profile</Link></DropdownMenu.Item>
+          {account!.gate && <DropdownMenu.Item asChild><Link to="/gate" className={item}><ScanLine />Door scanner</Link></DropdownMenu.Item>}
           {account!.role === 'ADMIN' && <DropdownMenu.Item asChild><Link to="/admin" className={item}><LayoutDashboard />Admin console</Link></DropdownMenu.Item>}
           <DropdownMenu.Separator className="my-1.5 h-px bg-line" />
           <DropdownMenu.Item className={item} onSelect={() => void api.logout().catch(() => null).then(() => navigate('/'))}><LogOut />Sign out</DropdownMenu.Item>
@@ -119,17 +121,17 @@ function Notifications() {
       <Popover.Trigger asChild>
         <Button variant="ghost" size="icon" className="relative" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}>
           <Bell />
-          {unread > 0 && <span className="absolute top-1.5 right-1.5 size-2.5 rounded-full border-2 border-paper bg-violet" />}
+          {unread > 0 && <span className="absolute top-1.5 right-1.5 size-2.5 rounded-full border-2 border-paper bg-accent" />}
         </Button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={8} className="z-50 max-h-[70dvh] w-[min(23rem,calc(100vw-2rem))] animate-fade overflow-y-auto rounded-md border border-line bg-surface shadow-xl">
-          <h2 className="border-b border-line px-4 py-3 text-base font-bold">Notifications</h2>
+        <Popover.Content align="end" sideOffset={8} className="z-50 max-h-[70dvh] w-[min(23rem,calc(100vw-2rem))] animate-fade overflow-y-auto rounded-md border border-line bg-surface text-ink shadow-xl">
+          <h2 className="border-b border-line px-4 py-3 text-xl">Notifications</h2>
           {data.length === 0 && <p className="px-4 py-8 text-center text-[15px] text-soft">Booking updates will show up here.</p>}
           {data.map((n) => {
             const body = (
               <>
-                <span className="flex items-baseline justify-between gap-3"><span className="font-semibold">{n.title}</span>{!n.readAt && <span className="size-2 shrink-0 rounded-full bg-violet" aria-label="Unread" />}</span>
+                <span className="flex items-baseline justify-between gap-3"><span className="font-semibold">{n.title}</span>{!n.readAt && <span className="size-2 shrink-0 rounded-full bg-accent" aria-label="Unread" />}</span>
                 <span className="mt-0.5 block text-sm text-soft">{n.body}</span>
                 <span className="mt-1 block text-[13px] text-soft">{stamp(n.createdAt)}</span>
               </>
@@ -145,7 +147,12 @@ function Notifications() {
 }
 
 export function AdminLayout() {
-  const tab = 'border-b-2 border-transparent py-4 text-[15px] font-semibold text-soft hover:text-ink aria-[current=page]:border-violet aria-[current=page]:text-ink';
+  // Set on the document, because menus and dialogs are rendered outside this component.
+  useEffect(() => {
+    document.documentElement.dataset.theme = 'ivory';
+    return () => void delete document.documentElement.dataset.theme;
+  }, []);
+  const tab = 'border-b-2 border-transparent py-4 text-[15px] font-semibold text-soft hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-ink';
   return (
     <div className="min-h-dvh">
       <header className="border-b border-line bg-surface">

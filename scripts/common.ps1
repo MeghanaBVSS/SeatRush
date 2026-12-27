@@ -40,3 +40,10 @@ function Assert-Memory {
         throw 'Not enough free memory, so nothing was started. Close some applications, or add -Force to continue anyway.'
     }
 }
+
+# The address of the adapter that has a gateway, which leaves out Docker, WSL and VPN-only adapters.
+function Get-LanAddress {
+    $config = Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } | Select-Object -First 1
+    if (-not $config) { throw 'This computer is not connected to a local network.' }
+    return @($config.IPv4Address)[0].IPAddress
+}

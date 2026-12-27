@@ -10,6 +10,25 @@ export const money = (cents: number) => (cents % 100 === 0 ? whole : exact).form
 export const count = (n: number) => n.toLocaleString('en-US');
 export const plural = (n: number, one: string, many = `${one}s`) => `${count(n)} ${n === 1 ? one : many}`;
 
+/** crypto.randomUUID and the clipboard only exist on https and localhost, and SeatRush can also be opened over Wi-Fi. */
+export function uuid() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const hex = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
+
+export const copy = async (text: string) => {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const format = (options: Intl.DateTimeFormatOptions) => (iso: string, timeZone: string) =>
   new Intl.DateTimeFormat('en-US', { timeZone, ...options }).format(new Date(iso));
 

@@ -35,7 +35,7 @@ export default function SignIn({ mode }: { mode: 'login' | 'register' }) {
   return (
     <div className="shell grid gap-12 pt-10 lg:grid-cols-2 lg:pt-14">
       <div className="mx-auto w-full max-w-md lg:mx-0 lg:py-8">
-        <h1 className="text-4xl font-extrabold sm:text-5xl">{login ? 'Welcome back' : 'Create your account'}</h1>
+        <h1 className="text-4xl font-medium sm:text-5xl">{login ? 'Welcome back' : 'Create your account'}</h1>
         <p className="mt-3 text-soft">{params.get('next') ? 'Sign in to choose and hold your seats.' : login ? 'Your tickets are waiting.' : 'You only need this once. Tickets stay in your account.'}</p>
         <form className="mt-8 grid gap-5" onSubmit={(e) => { e.preventDefault(); submit.mutate(); }}>
           {!login && <Field label="Name">{(p) => <Input {...p} {...bind('fullName')} required maxLength={80} autoComplete="name" />}</Field>}
@@ -46,7 +46,7 @@ export default function SignIn({ mode }: { mode: 'login' | 'register' }) {
           {submit.error && <InlineError>{submit.error.message}</InlineError>}
           <Button type="submit" size="lg" busy={submit.isPending}>{login ? 'Sign in' : 'Create account'}</Button>
         </form>
-        <p className="mt-6 text-soft">{login ? 'New here?' : 'Already have an account?'} <Link to={other} className="font-semibold text-violet-deep underline-offset-4 hover:underline">{login ? 'Create an account' : 'Sign in'}</Link></p>
+        <p className="mt-6 text-soft">{login ? 'New here?' : 'Already have an account?'} <Link to={other} className="font-semibold text-accent-text underline-offset-4 hover:underline">{login ? 'Create an account' : 'Sign in'}</Link></p>
       </div>
       <EventImage image={login ? 'blue-stage' : 'confetti-lights'} large className="hidden aspect-[4/5] max-h-[680px] w-full rounded-lg lg:block" />
     </div>

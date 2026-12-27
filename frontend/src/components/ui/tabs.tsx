@@ -12,7 +12,7 @@ export function TabsList({ className, ...props }: ComponentProps<typeof Primitiv
 export function TabsTrigger({ className, ...props }: ComponentProps<typeof Primitive.Trigger>) {
   return (
     <Primitive.Trigger
-      className={cn('-mb-px border-b-2 border-transparent py-3 text-[15px] font-semibold whitespace-nowrap text-soft transition-colors hover:text-ink data-[state=active]:border-violet data-[state=active]:text-ink', className)}
+      className={cn('-mb-px border-b-2 border-transparent py-3 text-[15px] font-semibold whitespace-nowrap text-soft transition-colors hover:text-ink data-[state=active]:border-accent data-[state=active]:text-ink', className)}
       {...props}
     />
   );

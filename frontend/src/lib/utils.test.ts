@@ -1,3 +1,4 @@
+import { uuid } from './utils';
 import { describe, expect, it } from 'vitest';
 import { safeNext } from '@/pages/SignIn';
 import { clock, dateShort, money, plural, time, wait } from './utils';
@@ -19,4 +20,14 @@ describe('formatting', () => {
 describe('returning after sign-in', () => {
   it.each(['https://evil.example', '//evil.example', '/\\evil.example', 'javascript:alert(1)', null])('ignores %s', (next) => expect(safeNext(next)).toBe('/'));
   it('keeps pages on this site', () => expect(safeNext('/events/nova-reyes/seats?x=1')).toBe('/events/nova-reyes/seats?x=1'));
+});
+
+it('makes valid ids on pages without a secure context', () => {
+  const original = crypto.randomUUID;
+  Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true });
+  try {
+    expect(uuid()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  } finally {
+    Object.defineProperty(crypto, 'randomUUID', { value: original, configurable: true });
+  }
 });

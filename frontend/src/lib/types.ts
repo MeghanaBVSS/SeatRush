@@ -1,16 +1,17 @@
 export type Category = 'CONCERT' | 'MOVIE' | 'SPORT' | 'LIVE';
 export type EventStatus = 'DRAFT' | 'ON_SALE' | 'PAUSED' | 'CANCELLED';
 
-export interface Account { id: string; email: string; fullName: string; role: 'CUSTOMER' | 'ADMIN' }
+export interface Account { id: string; email: string; fullName: string; role: 'CUSTOMER' | 'ADMIN'; gate: boolean }
 export interface Session { accessToken: string; expiresInSeconds: number; user: Account }
 
 export interface EventCard {
   id: string; slug: string; title: string; tagline: string; category: Category; imageKey: string; venueName: string; city: string; timeZone: string;
   startsAt: string; status: EventStatus; featured: boolean; waitingRoom: boolean; minPriceCents: number; maxPriceCents: number;
-  seatsTotal: number; seatsAvailable: number;
+  seatsTotal: number; seatsAvailable: number; discountPercent: number; saleEndsAt?: string;
 }
 export interface EventPage { items: EventCard[]; total: number; page: number; size: number }
-export interface Tier { id: string; name: string; rank: number; priceCents: number; available: number }
+export interface Tier { id: string; name: string; rank: number; priceCents: number; available: number; basePriceCents: number; saleEndsAt?: string }
+export interface SeatOption { kind: 'BEST_VIEW' | 'BEST_VALUE' | 'LOWEST_PRICE'; seatIds: number[]; totalCents: number; together: boolean; view: number; section: string; rows: string[] }
 export interface EventDetail {
   event: EventCard; description: string; doorsAt: string; durationMinutes: number; ageLimit: string; maxSeatsPerOrder: number;
   venueAddress: string; tiers: Tier[];
@@ -49,7 +50,30 @@ export interface BookingSummary {
   eventId: string; eventSlug: string; eventTitle: string; imageKey: string; startsAt: string; doorsAt: string; venueName: string;
   city: string; timeZone: string; venueAddress: string; seatCount: number; refundStatus?: 'PENDING' | 'COMPLETED' | 'FAILED';
 }
-export interface Ticket { id: string; section: string; row: string; number: number; tier: string; priceCents: number; code?: string }
+export interface Ticket {
+  id: string; section: string; row: string; number: number; tier: string; priceCents?: number; state: 'VALID' | 'USED' | 'TRANSFERRED' | 'CANCELLED';
+  code?: string; transferTo?: string; checkedInAt?: string;
+}
+export interface Occasion {
+  reference: string; eventSlug: string; eventTitle: string; imageKey: string; startsAt: string; doorsAt: string; venueName: string; city: string;
+  timeZone: string; venueAddress: string;
+}
+export interface ReceivedTicket { ticket: Ticket; event: Occasion }
+export interface TransferOffer { token: string; toEmail: string; expiresAt: string }
+export interface TransferPreview {
+  eventTitle: string; eventSlug: string; imageKey: string; startsAt: string; timeZone: string; venueName: string; city: string; section: string;
+  row: string; number: number; fromName: string; toEmail: string; expiresAt: string;
+}
+export interface TicketCheck {
+  state: 'VALID' | 'USED' | 'CANCELLED' | 'REPLACED' | 'INVALID'; eventTitle?: string; eventSlug?: string; imageKey?: string; startsAt?: string;
+  doorsAt?: string; timeZone?: string; venueName?: string; venueAddress?: string; section?: string; row?: string; number?: number; tier?: string;
+}
+export interface GateEvent {
+  id: string; title: string; imageKey: string; startsAt: string; doorsAt: string; timeZone: string; venueName: string; sold: number; admitted: number; opensAt: string;
+}
+export type ScanResult = 'ADMITTED' | 'ALREADY_USED' | 'REPLACED' | 'CANCELLED' | 'WRONG_EVENT' | 'NOT_OPEN' | 'INVALID';
+export interface Scan { result: ScanResult; section?: string; row?: string; number?: number; tier?: string; checkedInAt?: string; sold: number; admitted: number }
+export interface ScanLog { result: ScanResult; seat?: string; staff: string; scannedAt: string }
 export interface BookingDetail { booking: BookingSummary; cancellable: boolean; cancellableUntil: string; tickets: Ticket[] }
 export interface Notification { id: string; title: string; body: string; link?: string; createdAt: string; readAt?: string }
 

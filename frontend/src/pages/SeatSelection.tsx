@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ChevronUp, Minus, Plus, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, ChevronUp, Minus, Plus, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -8,11 +8,12 @@ import { ErrorState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { admission } from '@/lib/admission';
 import { api, ApiError } from '@/lib/api';
-import { bestAvailable } from '@/lib/seats';
-import type { Seat } from '@/lib/types';
+import type { Seat, SeatOption } from '@/lib/types';
 import { useSeatStates } from '@/lib/useSeatStates';
 import { useTitle } from '@/lib/useTitle';
-import { cn, dateShort, money, plural, time } from '@/lib/utils';
+import { cn, dateShort, money, plural, time, uuid } from '@/lib/utils';
+
+const KIND: Record<SeatOption['kind'], string> = { BEST_VIEW: 'Best view', BEST_VALUE: 'Best value', LOWEST_PRICE: 'Lowest price' };
 
 export default function SeatSelection() {
   const { slug = '' } = useParams();
@@ -36,6 +37,9 @@ export default function SeatSelection() {
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [tier, setTier] = useState<number | null>(null);
   const [party, setParty] = useState(2);
+  const [budget, setBudget] = useState('');
+  const [accessible, setAccessible] = useState(false);
+  const [refine, setRefine] = useState(false); // on a phone the search folds away once seats are chosen
   const [open, setOpen] = useState(false);
 
   const tiers = useMemo(() => new Map(map.data?.tiers.map((t) => [t.rank, t])), [map.data]);
@@ -48,13 +52,15 @@ export default function SeatSelection() {
     mutationFn: () => {
       // The same selection reuses its key, so a retry after a lost response cannot hold twice.
       const seats = chosen.map((s) => s.id).join();
-      if (attempt.current?.seats !== seats) attempt.current = { seats, key: crypto.randomUUID() };
-      return api.reserve(e!.id, chosen.map((s) => s.id), attempt.current.key, admission.get(e!.id));
+      if (attempt.current?.seats !== seats) attempt.current = { seats, key: uuid() };
+      return api.reserve(e!.id, chosen.map((s) => s.id), attempt.current.key, admission.get(e!.id), total);
     },
     onSuccess: (r) => navigate(`/checkout/${r.id}`),
     onError: (err) => {
       if (!(err instanceof ApiError) || err.status !== 0) attempt.current = null;
       if (err instanceof ApiError && err.code === 'NOT_ADMITTED') return navigate(`/events/${slug}/queue`);
+      suggest.reset();
+      if (err instanceof ApiError && err.code === 'PRICE_CHANGED') void map.refetch();
       if (err instanceof ApiError && err.code === 'ACTIVE_RESERVATION') void existing.refetch();
       toast.error(err instanceof ApiError ? err.message : 'We could not hold those seats. Please try again.');
     },
@@ -82,12 +88,19 @@ export default function SeatSelection() {
     });
   }, [max]);
 
-  const pick = () => {
-    const found = bestAvailable(map.data!.seats, states, party, tier, map.data!.stage);
-    if (found.length < party) return toast.info(`Only ${plural(found.length, 'seat')} left here. Try another price.`);
-    setSelected(new Set(found.map((s) => s.id)));
-    setOpen(true);
-  };
+  const suggest = useMutation({
+    mutationFn: () => {
+      const wish = new URLSearchParams({ party: String(party) });
+      if (budget) wish.set('maxTotalCents', String(Math.round(Number(budget) * 100)));
+      if (tier) wish.set('tier', String(tier));
+      if (accessible) wish.set('accessible', 'true');
+      return api.seatOptions(e!.id, wish);
+    },
+    onSuccess: (options) => { if (options.length) choose(options[0]); },
+    onError: (err) => toast.error(err.message),
+  });
+  const choose = (option: SeatOption) => { setSelected(new Set(option.seatIds)); setOpen(true); setRefine(false); };
+  const same = (option: SeatOption) => option.seatIds.length === selected.size && option.seatIds.every((id) => selected.has(id));
 
   if (event.error || map.error || error) {
     return <div className="shell py-24"><ErrorState error={event.error ?? map.error ?? error} retry={() => { void event.refetch(); void map.refetch(); }} /></div>;
@@ -101,7 +114,7 @@ export default function SeatSelection() {
             <span className="size-3 shrink-0 rounded-full" style={{ background: tierColor(s.t) }} aria-hidden />
             <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{sections.get(s.s)}</span><span className="block text-sm text-house-soft">Row {s.r}, seat {s.n}{s.a && ', wheelchair space'}</span></span>
             <span className="tnum font-semibold">{money(tiers.get(s.t)?.priceCents ?? 0)}</span>
-            <button type="button" aria-label={`Remove row ${s.r} seat ${s.n}`} onClick={() => toggle(s)} className="grid size-9 place-items-center rounded-md text-house-soft hover:bg-house-line hover:text-white"><X className="size-4" /></button>
+            <button type="button" aria-label={`Remove row ${s.r} seat ${s.n}`} onClick={() => toggle(s)} className="grid size-9 place-items-center rounded-md text-house-soft hover:bg-house-line hover:text-ivory"><X className="size-4" /></button>
           </li>
         ))}
       </ul>
@@ -109,15 +122,15 @@ export default function SeatSelection() {
   );
 
   return (
-    <div className="flex h-dvh flex-col bg-house text-white">
+    <div className="flex h-dvh flex-col bg-house text-ivory">
       <header className="flex items-center gap-4 border-b border-house-line px-4 py-3 sm:px-6">
         <Link to={`/events/${slug}`} aria-label="Back to event" className="grid size-10 shrink-0 place-items-center rounded-md hover:bg-house-2"><ArrowLeft className="size-5" /></Link>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-lg leading-tight font-bold sm:text-xl">{e?.title ?? 'Loading'}</h1>
+          <h1 className="truncate text-lg leading-tight sm:text-2xl">{e?.title ?? 'Loading'}</h1>
           {e && <p className="truncate text-sm text-house-soft">{dateShort(e.startsAt, e.timeZone)}, {time(e.startsAt, e.timeZone)}, {e.venueName}</p>}
         </div>
         <p className="flex shrink-0 items-center gap-2 text-sm text-house-soft" title={live ? 'Seats update as people book' : 'Reconnecting; seats refresh every few seconds'}>
-          <span className={cn('size-2 rounded-full', live ? 'bg-[#46d38f]' : 'bg-[#f0b34d]')} aria-hidden /><span>{live ? 'Live' : 'Syncing'}</span>
+          <span className={cn('size-2 rounded-full', live ? 'bg-accent' : 'bg-[#f0b34d]')} aria-hidden /><span>{live ? 'Live' : 'Syncing'}</span>
         </p>
       </header>
 
@@ -125,8 +138,8 @@ export default function SeatSelection() {
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="flex gap-2 overflow-x-auto px-4 py-3 sm:px-6" role="group" aria-label="Show one price">
             {map.data?.tiers.map((t) => (
-              <button key={t.id} type="button" aria-pressed={tier === t.rank} onClick={() => setTier(tier === t.rank ? null : t.rank)} className={cn('flex h-10 shrink-0 items-center gap-2 rounded-md border px-3 text-sm transition-colors', tier === t.rank ? 'border-white bg-white text-ink' : 'border-house-line hover:border-house-soft')}>
-                <span className="size-3 rounded-full" style={{ background: tierColor(t.rank) }} aria-hidden />{t.name}<span className="tnum font-semibold">{money(t.priceCents)}</span>
+              <button key={t.id} type="button" aria-pressed={tier === t.rank} onClick={() => setTier(tier === t.rank ? null : t.rank)} className={cn('flex h-10 shrink-0 items-center gap-2 rounded-md border px-3 text-sm transition-colors', tier === t.rank ? 'border-ivory bg-ivory text-obsidian' : 'border-house-line hover:border-house-soft')}>
+                <span className="size-3 rounded-full" style={{ background: tierColor(t.rank) }} aria-hidden />{t.name}<span className="tnum font-semibold">{money(t.priceCents)}</span>{t.basePriceCents > t.priceCents && <s className="tnum opacity-65">{money(t.basePriceCents)}</s>}
               </button>
             ))}
           </div>
@@ -138,29 +151,49 @@ export default function SeatSelection() {
 
         <aside aria-label="Your seats" className="shrink-0 border-t border-house-line bg-house-2 lg:flex lg:w-[23.500rem] lg:flex-col lg:border-t-0 lg:border-l">
           {existing.data && (
-            <div className="border-b border-house-line bg-violet px-5 py-4">
+            <div className="border-b border-house-line bg-accent px-5 py-4 text-obsidian">
               <p className="font-semibold">You are already holding {plural(existing.data.seats.length, 'seat')} for this event.</p>
               <div className="mt-3 flex gap-2">
-                <Button size="sm" className="bg-white text-ink hover:bg-violet-wash" onClick={() => navigate(`/checkout/${existing.data!.id}`)}>Continue to payment</Button>
-                <Button size="sm" className="border border-white/50 bg-transparent" onClick={() => void api.release(existing.data!.id).then(() => existing.refetch())}>Release them</Button>
+                <Button size="sm" className="bg-obsidian text-ivory hover:bg-house-2" onClick={() => navigate(`/checkout/${existing.data!.id}`)}>Continue to payment</Button>
+                <Button size="sm" className="border border-obsidian bg-transparent hover:bg-accent-hover" onClick={() => void api.release(existing.data!.id).then(() => existing.refetch())}>Release them</Button>
               </div>
             </div>
           )}
 
-          <div className={cn('px-5 pt-4 lg:pt-6', chosen.length > 0 && 'max-lg:hidden')}>
-            <h2 className="text-lg font-bold max-lg:hidden">Want us to pick?</h2>
-            <div className="flex items-center gap-3 lg:mt-3">
+          <div className={cn('px-5 pt-4 lg:pt-6', chosen.length > 0 && !suggest.data && 'max-lg:hidden')}>
+            <h2 className="text-2xl max-lg:hidden">Find seats for us</h2>
+            <div className={cn('flex flex-wrap items-center gap-2 lg:mt-3', chosen.length > 0 && !refine && 'max-lg:hidden')}>
               <div className="flex items-center rounded-md border border-house-line">
                 <button type="button" aria-label="Fewer seats" disabled={party <= 1} onClick={() => setParty(party - 1)} className="grid size-11 place-items-center disabled:opacity-40"><Minus className="size-4" /></button>
                 <span className="tnum w-6 text-center font-semibold" aria-live="polite" aria-label={plural(party, 'seat')}>{party}</span>
                 <button type="button" aria-label="More seats" disabled={party >= max} onClick={() => setParty(party + 1)} className="grid size-11 place-items-center disabled:opacity-40"><Plus className="size-4" /></button>
               </div>
-              <Button variant="house" className="flex-1 bg-house" disabled={!map.data} onClick={pick}><Sparkles aria-hidden />Best available</Button>
+              <label className="relative min-w-24 flex-1">
+                <span className="absolute top-2.5 left-3 text-house-soft" aria-hidden>$</span>
+                <input type="number" min={1} inputMode="numeric" aria-label="Most you want to spend in total" placeholder="Total budget" value={budget} onChange={(ev) => setBudget(ev.target.value)} className="h-11 w-full rounded-md border border-house-line bg-house pr-2 pl-7 placeholder:text-house-soft focus:border-accent" />
+              </label>
+              <Button variant="house" className="bg-house lg:w-full" disabled={!map.data} busy={suggest.isPending} onClick={() => suggest.mutate()}>Best available</Button>
+              <label className="flex min-h-9 items-center gap-2 text-sm text-house-soft"><input type="checkbox" checked={accessible} onChange={(ev) => setAccessible(ev.target.checked)} className="size-4 accent-accent" />Include a wheelchair space</label>
+            </div>
+            <div aria-live="polite">
+              {suggest.data?.length === 0 && <p className="mt-3 text-sm text-house-soft">Nothing fits that. Try a higher budget, a smaller group or another price.</p>}
+              {!!suggest.data?.length && (
+                <div className="mt-3 flex gap-2 overflow-x-auto pb-1 lg:grid" role="group" aria-label="Suggestions">
+                  {suggest.data.map((o) => (
+                    <button key={o.kind} type="button" aria-pressed={same(o)} onClick={() => choose(o)} className={cn('min-w-44 rounded-md border px-3 py-2.5 text-left text-sm transition-colors', same(o) ? 'border-accent bg-accent-wash' : 'border-house-line hover:border-house-soft')}>
+                      <span className="flex justify-between gap-3 font-semibold"><span>{KIND[o.kind]}</span><span className="tnum">{money(o.totalCents)}</span></span>
+                      <span className="mt-0.5 block text-house-soft">{o.section}, row {o.rows.join(' and ')}{!o.together && ', split'}</span>
+                      <span className="mt-0.5 block text-house-soft">View {o.view} of 100</span>
+                    </button>
+                  ))}
+                  {!refine && chosen.length > 0 && <button type="button" onClick={() => setRefine(true)} className="min-w-28 rounded-md px-3 text-sm font-semibold underline underline-offset-4 lg:hidden">Change search</button>}
+                </div>
+              )}
             </div>
           </div>
 
           <div className="hidden min-h-0 flex-1 flex-col px-5 pt-6 lg:flex">
-            <h2 className="text-lg font-bold">Your seats</h2>
+            <h2 className="text-2xl">Your seats</h2>
             <div className="min-h-0 flex-1 overflow-y-auto">
               {chosen.length ? summary : <p className="mt-2 text-house-soft">Select seats on the map. We hold them for five minutes once you continue.</p>}
             </div>
@@ -186,12 +219,12 @@ function Legend() {
   const item = 'flex items-center gap-2 whitespace-nowrap';
   return (
     <ul className="flex flex-wrap gap-x-5 gap-y-1 px-4 py-3 text-sm text-house-soft sm:px-6" aria-label="Seat legend">
-      <li className={item}><svg viewBox="0 0 16 16" className="size-4" aria-hidden><circle cx="8" cy="8" r="6" fill="#f0b34d" /></svg>Available</li>
-      <li className={item}><svg viewBox="0 0 16 16" className="size-4" aria-hidden><circle cx="8" cy="8" r="6.500" fill="#5b2bff" stroke="#fff" strokeWidth="1.500" /><path d="m5.300 8.200 1.900 2 3.500-4" stroke="#fff" fill="none" strokeWidth="1.500" /></svg>Selected</li>
-      <li className={item}><svg viewBox="0 0 16 16" className="size-4" aria-hidden><circle cx="8" cy="8" r="6" fill="none" stroke="#7d788d" strokeWidth="1.500" strokeDasharray="2.400 2" /></svg>On hold</li>
-      <li className={item}><svg viewBox="0 0 16 16" className="size-4" aria-hidden><circle cx="8" cy="8" r="4.500" fill="#45414f" /></svg>Sold</li>
-      <li className={item}><svg viewBox="0 0 16 16" className="size-4" aria-hidden><path d="m4.500 4.500 7 7m0-7-7 7" stroke="#8a8598" strokeWidth="1.600" strokeLinecap="round" /></svg>Not for sale</li>
-      <li className={item}><svg viewBox="0 0 16 16" className="size-4" aria-hidden><circle cx="8" cy="8" r="6" fill="#f0b34d" /><circle cx="8" cy="8" r="2.600" fill="#15141b" /></svg>Wheelchair space</li>
+      <li className={item}><svg viewBox="0 0 16 16" className="size-4" aria-hidden><circle cx="8" cy="8" r="6" fill="#f5c25c" /></svg>Available</li>
+      <li className={item}><svg viewBox="0 0 16 16" className="size-4" aria-hidden><circle cx="8" cy="8" r="6.500" fill="#c6ff3d" stroke="#0b0c0a" strokeWidth="1.500" /><path d="m5.300 8.200 1.900 2 3.500-4" stroke="#0b0c0a" fill="none" strokeWidth="1.500" /></svg>Selected</li>
+      <li className={item}><svg viewBox="0 0 16 16" className="size-4" aria-hidden><circle cx="8" cy="8" r="6" fill="none" stroke="#84857a" strokeWidth="1.500" strokeDasharray="2.400 2" /></svg>On hold</li>
+      <li className={item}><svg viewBox="0 0 16 16" className="size-4" aria-hidden><circle cx="8" cy="8" r="4.500" fill="#4a4d42" /></svg>Sold</li>
+      <li className={item}><svg viewBox="0 0 16 16" className="size-4" aria-hidden><path d="m4.500 4.500 7 7m0-7-7 7" stroke="#8b8d80" strokeWidth="1.600" strokeLinecap="round" /></svg>Not for sale</li>
+      <li className={item}><svg viewBox="0 0 16 16" className="size-4" aria-hidden><circle cx="8" cy="8" r="6" fill="#f0b34d" /><circle cx="8" cy="8" r="2.600" fill="#0b0c0a" /></svg>Wheelchair space</li>
     </ul>
   );
 }

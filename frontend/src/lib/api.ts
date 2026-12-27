@@ -1,7 +1,16 @@
 import type {
-  Account, AdminEvent, AuditEntry, Availability, BookingDetail, BookingSummary, EventDetail, EventInput, EventPage, EventCard,
-  Notification, Overview, PaymentConfig, PaymentStarted, PaymentView, QueueStatus, Reservation, SeatMap, Session, Venue,
+  Account, AdminEvent, AuditEntry, Availability, BookingDetail, BookingSummary, EventDetail, EventInput, EventPage, EventCard, GateEvent,
+  Notification, Overview, PaymentConfig, PaymentStarted, PaymentView, QueueStatus, ReceivedTicket, Reservation, Scan, ScanLog, SeatMap, SeatOption,
+  Session, TicketCheck, TransferOffer, TransferPreview, Venue,
 } from './types';
+
+export function save(blob: Blob, name: string) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+}
 
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
@@ -79,12 +88,21 @@ export function restoreSession(): Promise<Session | null> {
   return refreshing;
 }
 
-async function call<T>(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<T> {
+async function authorized(method: string, path: string, body?: unknown, headers?: Record<string, string>) {
   let response = await send(method, path, body, headers);
   if (response.status === 401 && localStorage.getItem(HINT) && !path.startsWith('/auth/login') && (await restoreSession())) {
     response = await send(method, path, body, headers);
   }
-  return read<T>(response);
+  return response;
+}
+
+const call = async <T>(method: string, path: string, body?: unknown, headers?: Record<string, string>) => read<T>(await authorized(method, path, body, headers));
+
+/** Files need the access token, so they are fetched here and handed to the browser instead of being linked to. */
+async function download(path: string, name: string) {
+  const response = await authorized('GET', path);
+  if (!response.ok) return read<void>(response);
+  save(await response.blob(), name);
 }
 
 const get = <T>(path: string) => call<T>('GET', path);
@@ -112,12 +130,17 @@ export const api = {
   seatMap: (eventId: string) => get<SeatMap>(`/events/${eventId}/seat-map`),
   availability: (eventId: string) => get<Availability>(`/events/${eventId}/availability`),
 
+  seatOptions: (eventId: string, params: URLSearchParams) => get<SeatOption[]>(`/events/${eventId}/seat-options?${params}`),
+  favourites: () => get<string[]>('/favourites'),
+  favouriteEvents: () => get<EventPage>('/favourites/events'),
+  setFavourite: (eventId: string, on: boolean) => call<void>(on ? 'PUT' : 'DELETE', `/favourites/${eventId}`),
+
   joinQueue: (eventId: string) => post<QueueStatus>(`/queue/${eventId}`),
   queue: (eventId: string) => get<QueueStatus>(`/queue/${eventId}`),
   leaveQueue: (eventId: string) => call<void>('DELETE', `/queue/${eventId}`),
 
-  reserve: (eventId: string, seatIds: number[], key: string, admission?: string) =>
-    post<Reservation>('/reservations', { eventId, seatIds }, { 'Idempotency-Key': key, ...(admission ? { 'X-Admission-Token': admission } : {}) }),
+  reserve: (eventId: string, seatIds: number[], key: string, admission?: string, expectedTotalCents?: number) =>
+    post<Reservation>('/reservations', { eventId, seatIds, expectedTotalCents }, { 'Idempotency-Key': key, ...(admission ? { 'X-Admission-Token': admission } : {}) }),
   reservation: (id: string) => get<Reservation>(`/reservations/${id}`),
   activeReservation: (eventId: string) => get<Reservation | null>(`/reservations?eventId=${eventId}`),
   release: (id: string) => call<void>('DELETE', `/reservations/${id}`),
@@ -130,6 +153,18 @@ export const api = {
   bookings: () => get<BookingSummary[]>('/bookings'),
   booking: (id: string) => get<BookingDetail>(`/bookings/${id}`),
   cancelBooking: (id: string) => post<BookingDetail>(`/bookings/${id}/cancel`),
+  downloadBooking: (id: string, reference: string) => download(`/bookings/${id}/pdf`, `seatrush-${reference}.pdf`),
+  receivedTickets: () => get<ReceivedTicket[]>('/tickets/received'),
+  ticket: (id: string) => get<ReceivedTicket>(`/tickets/${id}`),
+  downloadTicket: (id: string, reference: string) => download(`/tickets/${id}/pdf`, `seatrush-${reference}.pdf`),
+  checkTicket: (code: string) => post<TicketCheck>('/tickets/check', { code }),
+  offerTransfer: (ticketId: string, email: string) => post<TransferOffer>(`/tickets/${ticketId}/transfer`, { email }),
+  withdrawTransfer: (ticketId: string) => call<void>('DELETE', `/tickets/${ticketId}/transfer`),
+  previewTransfer: (token: string) => post<TransferPreview>('/transfers/preview', { token }),
+  acceptTransfer: (token: string) => post<{ ticketId: string }>('/transfers/accept', { token }),
+  gateEvents: () => get<GateEvent[]>('/gate/events'),
+  gateLog: (eventId: string) => get<ScanLog[]>(`/gate/events/${eventId}/log`),
+  scan: (eventId: string, code: string, key: string) => post<Scan>('/gate/scan', { eventId, code, key }),
   notifications: () => get<Notification[]>('/notifications'),
   markNotificationsRead: () => post<void>('/notifications/read'),
 

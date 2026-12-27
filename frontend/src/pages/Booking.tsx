@@ -1,17 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Printer } from 'lucide-react';
-import { QRCodeSVG } from 'qrcode.react';
+import { ArrowLeft, CalendarPlus, Download, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { BookingStatus } from '@/components/booking-status';
-import { EventImage } from '@/components/event';
 import { ErrorState, InlineError, Skeleton } from '@/components/states';
+import { LocalNote, TicketCard } from '@/components/ticket';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { api } from '@/lib/api';
+import { addToCalendar } from '@/lib/calendar';
 import { useTitle } from '@/lib/useTitle';
-import { dateLong, dateShort, money, plural, stamp, time } from '@/lib/utils';
+import { dateLong, money, plural, stamp, time } from '@/lib/utils';
 
 export default function Booking() {
   const { id = '' } = useParams();
@@ -27,6 +27,7 @@ export default function Booking() {
       toast.success('Booking cancelled. Your refund has started.');
     },
   });
+  const pdf = useMutation({ mutationFn: () => api.downloadBooking(id, query.data!.booking.reference), onError: (e) => toast.error(e.message) });
   useTitle(query.data ? `Tickets for ${query.data.booking.eventTitle}` : 'Tickets');
 
   if (query.error) return <div className="shell py-20"><ErrorState error={query.error} retry={() => query.refetch()} /></div>;
@@ -39,10 +40,16 @@ export default function Booking() {
       <Link to="/account" className="no-print inline-flex items-center gap-1.5 text-[15px] font-semibold text-soft hover:text-ink"><ArrowLeft className="size-4" aria-hidden />My tickets</Link>
       <div className="mt-6 flex flex-wrap items-end justify-between gap-6">
         <div>
-          <h1 className="max-w-3xl text-4xl leading-none font-extrabold sm:text-6xl">{b.eventTitle}</h1>
+          <h1 className="max-w-3xl text-4xl leading-none font-medium sm:text-6xl">{b.eventTitle}</h1>
           <p className="mt-4 text-lg text-soft">{dateLong(b.startsAt, b.timeZone)}, {time(b.startsAt, b.timeZone)}<br />{b.venueName}, {b.venueAddress}</p>
         </div>
-        {live && <Button variant="outline" className="no-print" onClick={() => window.print()}><Printer aria-hidden />Print</Button>}
+        {live && (
+          <div className="no-print flex flex-wrap gap-2">
+            {tickets.some((t) => t.code) && <Button variant="outline" busy={pdf.isPending} onClick={() => pdf.mutate()}><Download aria-hidden />Download PDF</Button>}
+            <Button variant="outline" onClick={() => addToCalendar({ title: b.eventTitle, startsAt: b.startsAt, minutes: 150, place: `${b.venueName}, ${b.venueAddress}`, url: `${window.location.origin}/events/${b.eventSlug}` })}><CalendarPlus aria-hidden />Add to calendar</Button>
+            <Button variant="outline" onClick={() => window.print()}><Printer aria-hidden />Print</Button>
+          </div>
+        )}
       </div>
 
       {!live && (
@@ -54,27 +61,12 @@ export default function Booking() {
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[1.600fr_1fr] lg:gap-14">
         <section aria-label="Tickets" className="grid content-start gap-5">
-          {tickets.map((t, i) => (
-            <article key={t.id} aria-label={`Ticket ${i + 1} of ${tickets.length}`} className={`grid break-inside-avoid overflow-hidden rounded-lg border border-line bg-surface sm:grid-cols-[1fr_auto] ${live ? '' : 'opacity-60 grayscale'}`}>
-              <div className="flex min-w-0 flex-col">
-                <EventImage image={b.imageKey} className="h-24 w-full sm:h-28" />
-                <div className="grid grid-cols-3 gap-4 p-5 sm:p-6">
-                  <div className="col-span-3"><p className="text-sm text-soft">Section</p><p className="font-display text-2xl leading-tight font-bold">{t.section}</p></div>
-                  <div><p className="text-sm text-soft">Row</p><p className="tnum font-display text-3xl font-bold">{t.row}</p></div>
-                  <div><p className="text-sm text-soft">Seat</p><p className="tnum font-display text-3xl font-bold">{t.number}</p></div>
-                  <div><p className="text-sm text-soft">Doors</p><p className="mt-1 font-semibold">{time(b.doorsAt, b.timeZone)}</p></div>
-                </div>
-              </div>
-              <div className="relative flex items-center gap-5 border-t-2 border-dashed border-line p-5 sm:flex-col sm:justify-center sm:border-t-0 sm:border-l-2 sm:p-6">
-                {t.code ? <QRCodeSVG value={t.code} size={148} level="M" marginSize={0} title={`Entry code for row ${t.row} seat ${t.number}`} className="size-32 sm:size-[148px]" /> : <div className="grid size-32 place-items-center rounded-md bg-sand text-sm font-semibold text-soft sm:size-[148px]">Not valid</div>}
-                <div className="sm:text-center"><p className="tnum font-semibold">{b.reference}</p><p className="text-sm text-soft">{dateShort(b.startsAt, b.timeZone)}</p></div>
-              </div>
-            </article>
-          ))}
+          <LocalNote />
+          {tickets.map((t, i) => <TicketCard key={t.id} ticket={t} event={b} label={`Ticket ${i + 1} of ${tickets.length}`} />)}
         </section>
 
         <aside className="no-print lg:sticky lg:top-24 lg:self-start">
-          <h2 className="border-t border-ink pt-4 text-xl font-bold">Booking</h2>
+          <h2 className="border-t border-ink pt-4 text-xl font-medium">Booking</h2>
           <dl className="mt-3">
             {([['Status', <BookingStatus key="s" status={b.status} />], ['Reference', b.reference], ['Booked', stamp(b.createdAt)], ['Tickets', plural(b.seatCount, 'ticket')], ['Paid', money(b.totalCents)]] as const).map(([k, v]) => (
               <div key={k} className="flex items-center justify-between border-b border-line py-3"><dt className="text-soft">{k}</dt><dd className="font-semibold">{v}</dd></div>
@@ -82,7 +74,7 @@ export default function Booking() {
           </dl>
           {live && (cancellable ? (
             <><Button variant="danger" className="mt-6 w-full" onClick={() => setAsking(true)}>Cancel booking</Button><p className="mt-3 text-sm text-soft">Free until {stamp(cancellableUntil)}.</p></>
-          ) : <p className="mt-6 text-sm text-soft">This booking can no longer be cancelled.</p>)}
+          ) : <p className="mt-6 text-sm text-soft">{tickets.some((t) => t.state === 'TRANSFERRED' || t.state === 'USED') ? 'A ticket was passed on or used, so this booking can no longer be cancelled.' : 'This booking can no longer be cancelled.'}</p>)}
         </aside>
       </div>
 

@@ -16,9 +16,16 @@ for tool in javac curl redis-server openssl npm; do command -v "$tool" >/dev/nul
 [ -f .env ] || ./scripts/setup.sh >/dev/null
 set -a; . ./.env; set +a
 web=${WEB_PORT:-18080}
+# --phone also serves phones on the same Wi-Fi. Plain HTTP, so use it only on a network you trust.
+host=localhost bind=127.0.0.1
+if [ "${1:-}" = --phone ]; then
+  bind=0.0.0.0
+  host=${PHONE_HOST:-$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')}
+  [ -n "$host" ] || fail "No network address found. Set PHONE_HOST to this computer's Wi-Fi address."
+fi
 export DB_PORT=15432 REDIS_PORT=16379 SERVER_PORT=18081 MANAGEMENT_PORT=18082
-export MESSAGING_TRANSPORT=in-process SECURE_COOKIES=false
-export PUBLIC_URL="http://localhost:$web" ALLOWED_ORIGINS="http://localhost:$web" BACKEND_URL="http://127.0.0.1:$SERVER_PORT"
+export MESSAGING_TRANSPORT=in-process SECURE_COOKIES=false GATE_OPENS_BEFORE=${GATE_OPENS_BEFORE:-90d}
+export PUBLIC_URL="http://$host:$web" ALLOWED_ORIGINS="http://localhost:$web,http://$host:$web" BACKEND_URL="http://127.0.0.1:$SERVER_PORT"
 for port in "$DB_PORT" "$REDIS_PORT" "$SERVER_PORT" "$MANAGEMENT_PORT" "$web"; do
   if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then fail "Port $port is in use. Is SeatRush already running?"; fi
 done
@@ -63,13 +70,13 @@ for _ in $(seq 1 90); do
   sleep 1
 done
 [ "${ready:-}" ] || fail "The backend did not start. See .local/logs/backend.log"
-(cd frontend && exec node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port "$web" --strictPort) >"$data/logs/web.log" 2>&1 & pids+=($!)
+(cd frontend && exec node node_modules/vite/bin/vite.js preview --host "$bind" --port "$web" --strictPort) >"$data/logs/web.log" 2>&1 & pids+=($!)
 
 for _ in $(seq 1 30); do curl -fsS "http://127.0.0.1:$web/" >/dev/null 2>&1 && break; sleep 0.5; done
 
 cat <<END
 
-  SeatRush runs at http://localhost:$web
+  SeatRush runs at http://$host:$web
 
   Customer       alex@seatrush.demo    $DEMO_CUSTOMER_PASSWORD
   Administrator  admin@seatrush.demo   $DEMO_ADMIN_PASSWORD

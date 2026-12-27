@@ -9,12 +9,12 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: 'bg-violet text-white hover:bg-violet-deep',
-        ink: 'bg-ink text-white hover:bg-[#2d2b36]',
+        primary: 'bg-accent text-on-accent hover:bg-accent-hover',
+        ink: 'bg-ink text-paper hover:opacity-85',
         outline: 'border border-line bg-surface text-ink hover:border-ink',
         ghost: 'text-ink hover:bg-sand',
-        house: 'border border-house-line bg-house-2 text-white hover:border-house-soft',
-        danger: 'border border-bad/40 bg-surface text-bad hover:bg-bad hover:text-white',
+        house: 'border border-house-line bg-house-2 text-ivory hover:border-house-soft',
+        danger: 'border border-bad/40 bg-surface text-bad hover:bg-bad hover:text-paper',
       },
       size: { sm: 'h-9 px-3.5 text-sm', md: 'h-11 px-5 text-[15px]', lg: 'h-13 px-7 text-base', icon: 'size-10' },
     },

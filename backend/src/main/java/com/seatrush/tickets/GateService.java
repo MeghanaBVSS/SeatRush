@@ -50,15 +50,19 @@ public class GateService {
     private final MeterRegistry metrics;
 
     public List<GateEvent> events(UUID staff, boolean admin) {
-        return jdbc.sql(EVENTS + " ORDER BY e.starts_at LIMIT 60").param("before", props.bookings().gateOpensBefore().toSeconds())
+        return jdbc.sql(EVENTS + " ORDER BY e.starts_at LIMIT 300").param("before", props.bookings().gateOpensBefore().toSeconds())
                 .param("admin", admin).param("staff", staff).query(GateEvent.class).list();
+    }
+
+    private GateEvent event(UUID staff, boolean admin, UUID eventId) {
+        return jdbc.sql(EVENTS + " AND e.id = :id").param("before", props.bookings().gateOpensBefore().toSeconds())
+                .param("admin", admin).param("staff", staff).param("id", eventId).query(GateEvent.class).optional()
+                .orElseThrow(() -> ApiException.notFound("Event at your venue"));
     }
 
     /** {@code key} identifies one scan attempt. Repeating it after a lost answer admits the same guest, not a second one. */
     public Scan scan(UUID staff, boolean admin, UUID eventId, String scanned, UUID key) {
-        GateEvent event = jdbc.sql(EVENTS + " AND e.id = :id").param("before", props.bookings().gateOpensBefore().toSeconds())
-                .param("admin", admin).param("staff", staff).param("id", eventId).query(GateEvent.class).optional()
-                .orElseThrow(() -> ApiException.notFound("Event at your venue"));
+        GateEvent event = event(staff, admin, eventId);
         Scan scan = tx.call(() -> decide(staff, event, scanned, key));
         metrics.counter("seatrush.gate.scans", "result", scan.result().name()).increment();
         return scan;
@@ -102,9 +106,7 @@ public class GateService {
     }
 
     public List<LogEntry> log(UUID staff, boolean admin, UUID eventId) {
-        if (events(staff, admin).stream().noneMatch(e -> e.id().equals(eventId))) {
-            throw ApiException.notFound("Event at your venue");
-        }
+        event(staff, admin, eventId);
         return jdbc.sql("""
                 SELECT x.result, s.name || ', row ' || vs.row_label || ', seat ' || vs.seat_number AS seat, u.full_name AS staff, x.scanned_at
                 FROM ticket_scans x JOIN users u ON u.id = x.staff_id

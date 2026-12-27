@@ -46,7 +46,7 @@ export default function EventEditor() {
     <>
       {back}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-        <div><h1 className="text-3xl font-extrabold sm:text-4xl">{e.title}</h1><div className="mt-2 flex items-center gap-3"><EventStatusBadge status={e.status} startsAt={e.startsAt} />{e.status !== 'DRAFT' && <Link to={`/events/${e.slug}`} className="inline-flex items-center gap-1 text-sm font-semibold text-violet-deep hover:underline">Public page<ExternalLink className="size-3.5" aria-hidden /></Link>}</div></div>
+        <div><h1 className="text-3xl font-extrabold sm:text-4xl">{e.title}</h1><div className="mt-2 flex items-center gap-3"><EventStatusBadge status={e.status} startsAt={e.startsAt} />{e.status !== 'DRAFT' && <Link to={`/events/${e.slug}`} className="inline-flex items-center gap-1 text-sm font-semibold text-accent-text hover:underline">Public page<ExternalLink className="size-3.5" aria-hidden /></Link>}</div></div>
         <StatusActions event={e} />
       </div>
       <Tabs defaultValue="details" className="mt-6">
@@ -138,7 +138,7 @@ function EventFields({ form, setForm }: { form: EventInput; setForm: (f: EventIn
     <Field label={label} hint="In your time zone">{(p) => <Input {...p} type="datetime-local" required value={local(form[key])} onChange={(e) => e.target.value && set(key, new Date(e.target.value).toISOString())} />}</Field>
   );
   const check = (key: 'featured' | 'waitingRoom', label: string, hint: string) => (
-    <label className="flex items-start gap-3"><input type="checkbox" checked={form[key]} onChange={(e) => set(key, e.target.checked)} className="mt-1 size-4 accent-violet" /><span><span className="block font-semibold">{label}</span><span className="block text-sm text-soft">{hint}</span></span></label>
+    <label className="flex items-start gap-3"><input type="checkbox" checked={form[key]} onChange={(e) => set(key, e.target.checked)} className="mt-1 size-4 accent-accent" /><span><span className="block font-semibold">{label}</span><span className="block text-sm text-soft">{hint}</span></span></label>
   );
   return (
     <div className="grid gap-8 lg:grid-cols-[1.600fr_1fr] lg:gap-14">
