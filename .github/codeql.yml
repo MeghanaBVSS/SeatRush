@@ -1,0 +1,6 @@
+# Findings that were reviewed and accepted. See docs/SECURITY.md.
+query-filters:
+  - exclude:
+      # The API authenticates with a bearer header, which browsers never attach on their own. The one cookie is
+      # SameSite=Strict and its endpoint also requires a custom header. AuthIT covers that.
+      id: java/spring-disabled-csrf-protection

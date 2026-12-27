@@ -39,7 +39,7 @@ class LabController {
     /** Live measurements: ask again with the number of samples already received. */
     @GetMapping("/runs/{id}")
     LabService.Detail run(@PathVariable UUID id, @RequestParam(defaultValue = "0") int received) {
-        return lab.run(id, received - 1);
+        return lab.run(id, Math.max(0, received) - 1);
     }
 
     @PostMapping("/runs/{id}/stop")

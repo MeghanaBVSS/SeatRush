@@ -45,6 +45,7 @@ Transactional holds with row locks, Redis claims as an optimisation, outbox with
 - nginx kept sending requests to a dead instance.
 - Two instances starting together both loaded the demo data.
 - A message about something deleted was retried until it blocked its partition.
+- The script without Docker failed after an update from 1.0, because it kept the old web packages. Updating a 1.0 database was tested the same way.
 - The first image scan found outdated system packages, `lz4-java` and `snappy-java`.
 
 ## Not done, and why

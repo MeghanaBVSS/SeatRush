@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: github/codeql-action/init@v4
-        with: { languages: "${{ matrix.language }}", build-mode: none, queries: security-extended }
+        with: { languages: "${{ matrix.language }}", build-mode: none, queries: security-extended, config-file: ./.github/codeql.yml }
       - uses: github/codeql-action/analyze@v4
         with: { output: sarif }
       - name: Fail on high and critical findings

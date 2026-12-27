@@ -34,7 +34,7 @@ public record LabConfig(
         if (seats % 10 != 0) {
             throw ApiException.badRequest("LAB_CONFIG", "Seats must be a multiple of 10");
         }
-        if (declinePercent + latePaymentPercent + abandonPercent > 100) {
+        if ((long) declinePercent + latePaymentPercent + abandonPercent > 100) {
             throw ApiException.badRequest("LAB_CONFIG", "Declined, late and abandoned customers cannot add up to more than 100 percent");
         }
     }

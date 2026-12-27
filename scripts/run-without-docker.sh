@@ -45,7 +45,7 @@ trap 'exit 130' INT TERM
 
 echo "Building (the first time takes a few minutes)"
 (cd backend && ./mvnw -q -B package -DskipUnitTests)
-(cd frontend && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && npm run build) >"$data/logs/web-build.log" 2>&1 \
+(cd frontend && { [ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --no-audit --no-fund; } && npm run build) >"$data/logs/web-build.log" 2>&1 \
   || fail "The web build failed. See .local/logs/web-build.log"
 
 echo "Starting PostgreSQL and Redis"

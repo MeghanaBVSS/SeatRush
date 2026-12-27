@@ -24,6 +24,7 @@ Reviewed for version 2.0. [Architecture](ARCHITECTURE.md#security) lists the ris
 ## Changed in this review
 
 - A limit on changes per account, and early refusal when the server is full
+- Arithmetic on numbers from a request in the Engineering Lab can no longer overflow (found by CodeQL)
 - AWS containers may only connect outwards over HTTPS
 - `lz4-java` and `snappy-java` raised above the versions Kafka's client asks for, and system packages updated when images are built
 
@@ -33,4 +34,6 @@ Reviewed for version 2.0. [Architecture](ARCHITECTURE.md#security) lists the ris
 - **Somebody with many addresses can try many passwords for one account.** Locking the account itself would let anybody lock out anybody. A second factor would be the right answer.
 - **A ticket's QR link shows the event, seat and status to whoever has it.** That is what a paper ticket does. It never shows the name of the holder.
 - **The Engineering Lab creates load.** It is off by default, off in the AWS configuration, and refuses to run with a real payment provider.
+- **CSRF protection is switched off in Spring Security.** The API reads a bearer header, which a browser never sends by itself. The refresh cookie is SameSite=Strict and its endpoint needs a custom header as well. CodeQL reports this, and `.github/codeql.yml` records the exception.
+- **Four third-party GitHub Actions are used by version tag, not by commit.** CodeQL rates this as medium. The workflows can only read the repository and hold no secrets.
 - **No external penetration test** has been done.
