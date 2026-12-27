@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.seatrush.common.Breakers;
 import com.seatrush.events.Event;
 import com.seatrush.inventory.HoldReconciler;
+import com.zaxxer.hikari.HikariDataSource;
 import eu.rekawek.toxiproxy.Proxy;
 import eu.rekawek.toxiproxy.ToxiproxyClient;
 import eu.rekawek.toxiproxy.model.ToxicDirection;
@@ -58,6 +59,8 @@ class ChaosIT extends IntegrationTest {
     Breakers breakers;
     @Autowired
     HoldReconciler reconciler;
+    @Autowired
+    HikariDataSource pool;
 
     /** Without this, a wrong address would let every test below pass without any fault. */
     @Test
@@ -76,6 +79,15 @@ class ChaosIT extends IntegrationTest {
                 toxic.remove();
             }
         }
+        // Connections that were cut stay in the pool until something uses them, which must not be the next test.
+        pool.getHikariPoolMXBean().softEvictConnections();
+        eventually("PostgreSQL answers again", () -> {
+            try {
+                return count("FROM venues") >= 0;
+            } catch (DataAccessException e) {
+                return false;
+            }
+        });
         eventually("Redis is trusted again", () -> {
             get("/api/events", null);
             redisProbe();

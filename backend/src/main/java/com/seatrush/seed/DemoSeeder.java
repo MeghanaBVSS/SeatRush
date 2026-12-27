@@ -13,6 +13,10 @@ import com.seatrush.events.EventRepository;
 import com.seatrush.events.EventStatus;
 import com.seatrush.events.VenueLayout;
 import com.seatrush.events.VenueService;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -26,6 +30,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import javax.sql.DataSource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -63,11 +68,27 @@ class DemoSeeder implements ApplicationRunner {
 
     private final AdminEventService admin;
     private final JdbcClient jdbc;
+    private final DataSource dataSource;
     private final TxRunner tx;
     private final Random random = new Random(20_260);
 
     @Override
-    public void run(ApplicationArguments args) {
+    public void run(ApplicationArguments args) throws SQLException {
+        // Several instances may start together on an empty database. The first one fills it.
+        try (Connection c = dataSource.getConnection(); Statement s = c.createStatement(); ResultSet r = s.executeQuery("SELECT pg_try_advisory_lock(20260)")) {
+            if (r.next() && r.getBoolean(1)) {
+                try {
+                    seed();
+                } finally {
+                    s.execute("SELECT pg_advisory_unlock(20260)");
+                }
+            } else {
+                log.info("Another instance is loading the demo data");
+            }
+        }
+    }
+
+    private void seed() {
         if (events.count() > 0) {
             log.info("Catalogue is not empty, demo data skipped");
             return;

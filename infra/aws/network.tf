@@ -117,9 +117,19 @@ resource "aws_vpc_security_group_ingress_rule" "app" {
   to_port                      = 8081 # 8081 is for health checks; the load balancer has no rule that forwards to it
 }
 
+# Outward only over HTTPS: image registry, secrets, logs and Stripe.
 resource "aws_vpc_security_group_egress_rule" "app" {
   security_group_id = aws_security_group.app.id
   cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+}
+
+# Inside the network: PostgreSQL, Redis, Kafka and DNS, each of which has its own ingress rule.
+resource "aws_vpc_security_group_egress_rule" "app_internal" {
+  security_group_id = aws_security_group.app.id
+  cidr_ipv4         = aws_vpc.main.cidr_block
   ip_protocol       = "-1"
 }
 

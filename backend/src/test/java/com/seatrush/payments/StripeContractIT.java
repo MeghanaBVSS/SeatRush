@@ -23,7 +23,7 @@ class StripeContractIT {
 
     @Test
     void requestsAreAcceptedByTheStripeApiSpecification() {
-        StripePaymentProvider provider = new StripePaymentProvider(new SeatRushProperties(null, null, null, null, null,
+        StripePaymentProvider provider = new StripePaymentProvider(new SeatRushProperties(null, null, 0, null, null, null,
                 new SeatRushProperties.Payments("stripe", null, Duration.ZERO, "sk_test_123", "pk_test_123", "whsec_test",
                         "http://" + STRIPE.getHost() + ":" + STRIPE.getMappedPort(12111), Duration.ZERO), null, null, null, null), new Breakers(new SimpleMeterRegistry()));
         UUID id = UUID.randomUUID();

@@ -4,18 +4,20 @@
     Starts a separate copy of SeatRush with its own database, so demo data is never touched, and removes it afterwards.
     Stop SeatRush first (scripts/stop.ps1) when memory is short. Use the "Load test" GitHub workflow for 5,000 customers.
 .PARAMETER Users  Number of customers. Each stage must pass before the next one starts.
+.PARAMETER Failover  Runs two backend instances and kills one of them in the middle of each stage. Needs about 1 GB more.
 .PARAMETER Keep   Leaves the copy running afterwards.
 .EXAMPLE  scripts/load-test.ps1 -Users 100,500
 #>
-param([string[]]$Users = @('100', '500'), [switch]$NoBuild, [switch]$Keep, [switch]$Force)
+param([string[]]$Users = @('100', '500'), [switch]$NoBuild, [switch]$Failover, [switch]$Keep, [switch]$Force)
 . "$PSScriptRoot/common.ps1"
 Assert-Docker
 # "powershell -File" passes 100,500 as one piece of text, so the list is split here.
 $stages = @($Users -split ',' | ForEach-Object { [int]$_ })
 $null = Read-DotEnv
-Assert-Memory -NeededGB (3.5 + [math]::Round(($stages | Measure-Object -Maximum).Maximum / 1000, 1)) -Force:$Force
+Assert-Memory -NeededGB ($(if ($Failover) { 5 } else { 3.5 }) + [math]::Round(($stages | Measure-Object -Maximum).Maximum / 1000, 1)) -Force:$Force
 
 $compose = @('compose', '-p', 'seatrush-load', '-f', 'docker-compose.yml', '-f', 'docker-compose.load.yml')
+if ($Failover) { $compose += @('-f', 'docker-compose.scale.yml') }
 $out = Join-Path $Root 'load/out'
 New-Item -ItemType Directory -Force $out | Out-Null
 $previousPort = $env:WEB_PORT
@@ -59,8 +61,18 @@ try {
         $watcher = Start-Process docker -ArgumentList (@('stats', '--format', '"{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}"') + $ids) -RedirectStandardOutput $samples -PassThru -NoNewWindow
         $log = Join-Path $out "k6-$count.log"
         $arrival = [math]::Max(5, [math]::Min(10, [int]($count / 250)))
-        docker @compose run --rm -e "USERS=$count" -e "RUN_ID=$run" -e "ARRIVAL_SECONDS=$arrival" k6 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log
+        $killer = $null
+        if ($Failover) {
+            $victim = @(docker @compose ps -q backend)[0]
+            # A crash, not a shutdown: requests in progress are lost and nothing is cleaned up.
+            $killer = Start-Job -ArgumentList $victim, ($arrival + 10) -ScriptBlock { param($id, $after) Start-Sleep -Seconds $after; docker kill $id | Out-Null; "One of two instances was killed after about $after seconds." }
+        }
+        docker @compose run --rm -e "USERS=$count" -e "MAX_ERROR_RATE=$(if ($Failover) { 0.01 } else { 0.001 })" -e "RUN_ID=$run" -e "ARRIVAL_SECONDS=$arrival" k6 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log
         $k6 = $LASTEXITCODE
+        if ($killer) {
+            Write-Host (Receive-Job $killer -Wait -AutoRemoveJob)
+            Invoke-Checked docker @compose up -d --no-build --wait --wait-timeout 120 backend
+        }
         Stop-Process -Id $watcher.Id -ErrorAction SilentlyContinue
 
         $match = Select-String -Path $log -Pattern 'EVENT_ID=([0-9a-f-]{36})' | Select-Object -First 1
@@ -80,7 +92,7 @@ try {
 
         $passed = $k6 -eq 0 -and $checks.Count -eq 18 -and -not ($checks | Where-Object { $_.result -ne 'PASS' })
         $result = [ordered]@{
-            run = $run; users = $count; passed = $passed; eventId = $eventId; at = (Get-Date).ToUniversalTime().ToString('s') + 'Z'
+            run = $run; users = $count; failover = [bool]$Failover; passed = $passed; eventId = $eventId; at = (Get-Date).ToUniversalTime().ToString('s') + 'Z'
             commit = "$(git rev-parse --short HEAD 2>$null)"
             environment = [ordered]@{
                 docker = docker info --format '{{.ServerVersion}}, {{.OperatingSystem}}, kernel {{.KernelVersion}}, {{.NCPU}} CPUs, {{.MemTotal}} bytes of memory'
@@ -91,9 +103,9 @@ try {
             peaks = Get-Peaks $samples
             k6 = (Get-Content (Join-Path $out 'summary.json') -Raw | ConvertFrom-Json).metrics
         }
-        $result | ConvertTo-Json -Depth 12 | Set-Content (Join-Path $out "result-$count.json")
+        $result | ConvertTo-Json -Depth 12 | Set-Content (Join-Path $out "result-$(if ($Failover) { 'failover-' })$count.json")
         Write-Host "Peak use:"; $result.peaks.GetEnumerator() | Sort-Object Name | ForEach-Object { Write-Host ("  {0,-9} {1,6:n0}% CPU  {2,6:n0} MiB" -f $_.Name, $_.Value.cpuPercent, $_.Value.memoryMiB) }
-        Write-Host "$(if ($passed) { 'PASSED' } else { 'FAILED' }): load/out/result-$count.json"
+        Write-Host "$(if ($passed) { 'PASSED' } else { 'FAILED' }): load/out"
         if (-not $passed) { $failed = $true; Invoke-Checked docker @compose logs --no-color backend | Out-File (Join-Path $out 'backend.log'); break }
     }
 } finally {

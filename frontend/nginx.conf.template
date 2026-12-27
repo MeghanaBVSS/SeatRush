@@ -1,7 +1,9 @@
 map $http_upgrade $connection_upgrade { default upgrade; '' ''; }
 
 upstream backend {
-  server ${BACKEND};
+  # Shared by all workers, so one failure is enough for every worker to leave a dead instance alone for a while.
+  zone backend 64k;
+  server ${BACKEND} max_fails=1 fail_timeout=30s;
   keepalive 256;
 }
 
@@ -32,8 +34,10 @@ server {
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_read_timeout 30s;
-    # A reservation or payment is never repeated by the proxy.
-    proxy_next_upstream off;
+    # Goes to another instance only if this one cannot be reached. nginx never repeats a POST that was already sent.
+    proxy_next_upstream error timeout;
+    proxy_next_upstream_tries 2;
+    proxy_connect_timeout 1s;
   }
 
   location /ws/ {

@@ -37,6 +37,7 @@ const bypasses = new Counter('waiting_room_bypasses');
 const breaches = new Counter('admission_limit_breaches');
 const unfinished = new Counter('customers_without_an_answer');
 const unexpected = new Counter('unexpected_errors');
+const askedToRetry = new Counter('asked_to_retry');
 const unexpectedRate = new Rate('unexpected_error_rate');
 const peakActive = new Gauge('peak_active_sessions');
 const admittedTotal = new Gauge('admitted_total');
@@ -56,11 +57,11 @@ export const options = {
     waiting_room_bypasses: ['count==0'],
     admission_limit_breaches: ['count==0'],
     customers_without_an_answer: ['count==0'],
-    unexpected_error_rate: ['rate<0.001'],
+    unexpected_error_rate: [`rate<${__ENV.MAX_ERROR_RATE || 0.001}`],
   },
 };
 // Counters that never fire would be missing from the report, so each one is started at zero in setup().
-const zeroed = [tickets, buyers, soldOut, conflicts, refused, abandoned, duplicates, duplicateEffects, bypasses, breaches, unfinished, unexpected];
+const zeroed = [tickets, buyers, soldOut, conflicts, refused, abandoned, duplicates, duplicateEffects, bypasses, breaches, unfinished, unexpected, askedToRetry];
 
 http.setResponseCallback(http.expectedStatuses({ min: 200, max: 299 }, 403, 409));
 
@@ -102,11 +103,16 @@ export function setup() {
   return { eventId, seats, admin: headers };
 }
 
+/** The server is full and says so. That is a designed answer, but not a success, so it is counted and reported on its own. */
+const full = (r) => r.status === 503 && Boolean(r.headers['Retry-After']);
+
 /** Records the outcome. 403 and 409 are normal answers in an on-sale; anything else that is not 2xx is a failure. */
 function judge(response, what) {
   const fine = (response.status >= 200 && response.status < 300) || response.status === 409 || (response.status === 403 && what === 'hold');
-  unexpectedRate.add(!fine);
-  if (!fine) {
+  const busy = full(response);
+  if (busy) askedToRetry.add(1);
+  unexpectedRate.add(!fine && !busy);
+  if (!fine && !busy) {
     unexpected.add(1, { what, status: String(response.status) });
     console.warn(`${what}: ${response.status} ${response.error || String(response.body).slice(0, 160)}`);
   }
@@ -291,6 +297,7 @@ told it is sold out       ${total('customers_told_sold_out')}
 expected seat conflicts   ${total('expected_seat_conflicts')}
 abandoned holds           ${total('holds_abandoned')}
 duplicate requests sent   ${total('duplicate_requests_sent')}, effects ${total('duplicate_effects')}
+asked to retry (busy)     ${total('asked_to_retry')}
 unexpected errors         ${total('unexpected_errors')}
 admitted / peak inside    ${total('admitted_total')} / ${total('peak_active_sessions')} (limit ${MAX_ACTIVE})
 thresholds                ${failed.length ? `FAILED: ${failed.join(', ')}` : 'all passed'}

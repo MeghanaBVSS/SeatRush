@@ -25,7 +25,7 @@ class StripePaymentProviderTest {
     private final UUID payment = UUID.randomUUID();
 
     static StripePaymentProvider provider(String key) {
-        return new StripePaymentProvider(new SeatRushProperties(null, null, null, null, null,
+        return new StripePaymentProvider(new SeatRushProperties(null, null, 0, null, null, null,
                 new SeatRushProperties.Payments("stripe", null, Duration.ZERO, key, "pk_test_unit", SECRET, "", Duration.ZERO), null, null, null, null), new Breakers(new SimpleMeterRegistry()));
     }
 
@@ -33,7 +33,7 @@ class StripePaymentProviderTest {
     @Test
     void stopsCallingAProviderThatDoesNotAnswer() {
         Breakers breakers = new Breakers(new SimpleMeterRegistry());
-        StripePaymentProvider provider = new StripePaymentProvider(new SeatRushProperties(null, null, null, null, null,
+        StripePaymentProvider provider = new StripePaymentProvider(new SeatRushProperties(null, null, 0, null, null, null,
                 new SeatRushProperties.Payments("stripe", null, Duration.ZERO, "sk_test_unit", "pk_test_unit", SECRET, "http://127.0.0.1:1", Duration.ZERO),
                 null, null, null, null), breakers);
         for (int i = 0; i < 5; i++) {

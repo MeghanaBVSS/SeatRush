@@ -27,6 +27,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -36,7 +37,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 class SecurityConfig {
 
     @Bean
-    SecurityFilterChain api(HttpSecurity http, JwtDecoder accessTokenDecoder) throws Exception {
+    SecurityFilterChain api(HttpSecurity http, JwtDecoder accessTokenDecoder, RateLimiter limiter, SeatRushProperties props) throws Exception {
         AuthenticationEntryPoint unauthenticated = (req, res, ex) -> {
             res.setStatus(401);
             res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
@@ -65,6 +66,7 @@ class SecurityConfig {
                         .authenticationEntryPoint(unauthenticated)
                         .jwt(j -> j.decoder(accessTokenDecoder).jwtAuthenticationConverter(authorities())))
                 .exceptionHandling(e -> e.authenticationEntryPoint(unauthenticated))
+                .addFilterAfter(new WriteLimitFilter(limiter, props.auth().writesPerMinute()), AuthorizationFilter.class)
                 .build();
     }
 

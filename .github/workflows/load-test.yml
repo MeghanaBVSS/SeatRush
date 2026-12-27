@@ -7,6 +7,10 @@ on:
       stages:
         description: Customers per stage, separated by commas
         default: "500,1000,2500,5000"
+      failover:
+        description: Run two instances and kill one of them in every stage
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,11 +24,11 @@ jobs:
       - uses: actions/checkout@v7
       - name: Run every stage and check PostgreSQL after each
         shell: pwsh
-        env: { STAGES: "${{ inputs.stages }}" }
+        env: { STAGES: "${{ inputs.stages }}", FAILOVER: "${{ inputs.failover }}" }
         run: |
-          if ($env:STAGES -notmatch '^\d{1,4}(,\d{1,4})*$') { throw 'Stages must be numbers such as 500,1000' }
+          if ($env:STAGES -notmatch '^\d{1,5}(,\d{1,5})*$') { throw 'Stages must be numbers such as 500,1000' }
           ./scripts/setup.ps1
-          ./scripts/load-test.ps1 -Users $env:STAGES
+          ./scripts/load-test.ps1 -Users $env:STAGES -Failover:($env:FAILOVER -eq 'true')
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: load-test-results, path: load/out }

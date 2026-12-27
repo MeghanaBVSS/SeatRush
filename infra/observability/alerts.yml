@@ -1,0 +1,37 @@
+groups:
+  - name: seatrush
+    rules:
+      - alert: InstanceDown
+        expr: up{job="seatrush"} == 0
+        for: 30s
+        labels: {severity: page}
+        annotations: {summary: "{{ $labels.instance }} does not answer"}
+      - alert: ErrorsAboveOnePercent
+        expr: sum(rate(http_server_requests_seconds_count{job="seatrush",status=~"5.."}[2m])) / sum(rate(http_server_requests_seconds_count{job="seatrush"}[2m])) > 0.01
+        for: 2m
+        labels: {severity: page}
+        annotations: {summary: "More than 1% of requests fail"}
+      - alert: CircuitOpen
+        expr: max by (name) (resilience4j_circuitbreaker_state{state="open"}) == 1
+        for: 30s
+        labels: {severity: page}
+        annotations: {summary: "The application stopped calling {{ $labels.name }}"}
+      - alert: DatabasePoolExhausted
+        expr: hikaricp_connections_pending > 20
+        for: 30s
+        labels: {severity: page}
+        annotations: {summary: "{{ $value }} requests wait for a database connection on {{ $labels.instance }}"}
+      - alert: OutboxStuck
+        expr: max(seatrush_outbox_oldest_seconds) > 60
+        for: 1m
+        labels: {severity: ticket}
+        annotations: {summary: "The oldest unpublished message is {{ $value | humanizeDuration }} old"}
+      - alert: DeadLetters
+        expr: max(seatrush_dead_letters) > 0
+        for: 1m
+        labels: {severity: ticket}
+        annotations: {summary: "{{ $value }} messages need an operator. See Admin, Reliability"}
+      - alert: RefundsFailing
+        expr: max(seatrush_refunds_failed) > 0
+        labels: {severity: ticket}
+        annotations: {summary: "{{ $value }} customers are owed money"}

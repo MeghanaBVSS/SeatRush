@@ -1,0 +1,18 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 15s
+rule_files: [alerts.yml]
+scrape_configs:
+  # DNS returns one address per backend container, so extra instances appear on their own.
+  - job_name: seatrush
+    metrics_path: /actuator/prometheus
+    dns_sd_configs: [{names: [backend], type: A, port: 8081, refresh_interval: 10s}]
+    metric_relabel_configs:
+      # The Kafka clients publish hundreds of series. Lag, errors and throughput are the ones that lead to action.
+      - {source_labels: [__name__], regex: "kafka_(consumer|producer)_.*", target_label: __tmp_kafka, replacement: "1"}
+      - {source_labels: [__name__], regex: "kafka_consumer_fetch_manager_records_lag|kafka_consumer_fetch_manager_records_consumed_total|kafka_producer_record_(error|send)_total", target_label: __tmp_kafka, replacement: ""}
+      - {source_labels: [__tmp_kafka], regex: "1", action: drop}
+  - job_name: postgres
+    static_configs: [{targets: ["postgres-exporter:9187"]}]
+  - job_name: redis
+    static_configs: [{targets: ["redis-exporter:9121"]}]

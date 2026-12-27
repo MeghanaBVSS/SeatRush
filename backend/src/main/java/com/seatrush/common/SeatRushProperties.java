@@ -9,6 +9,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record SeatRushProperties(
         String publicUrl,
         List<String> allowedOrigins,
+        int maxConcurrentRequests,
         Auth auth,
         Reservations reservations,
         WaitingRoom waitingRoom,
@@ -19,7 +20,7 @@ public record SeatRushProperties(
         Lab lab) {
 
     public record Auth(String jwtSecret, Duration accessTtl, Duration refreshTtl, Duration refreshReuseLeeway, boolean secureCookies,
-                       int maxLoginFailures, Duration lockout, int registrationsPerHour) {}
+                       int maxLoginFailures, Duration lockout, int registrationsPerHour, int writesPerMinute) {}
 
     public record Reservations(Duration hold) {}
 

@@ -65,6 +65,7 @@ springdoc:
 seatrush:
   public-url: ${PUBLIC_URL:http://localhost:18080}
   allowed-origins: ${ALLOWED_ORIGINS:http://localhost:18080,http://localhost:5173}
+  max-concurrent-requests: ${MAX_CONCURRENT_REQUESTS:600} # per instance; more are told to retry, buyers last
   auth:
     jwt-secret: ${JWT_SECRET:}
     access-ttl: 15m
@@ -74,6 +75,7 @@ seatrush:
     max-login-failures: 5
     lockout: 15m
     registrations-per-hour: ${REGISTRATIONS_PER_HOUR:20}
+    writes-per-minute: 240 # per account; a gate scanner needs about one a second
   reservations:
     hold: ${HOLD_DURATION:5m}
   waiting-room:

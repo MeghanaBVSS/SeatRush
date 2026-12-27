@@ -1,0 +1,3 @@
+apiVersion: 1
+providers:
+  - {name: SeatRush, folder: SeatRush, type: file, allowUiUpdates: false, options: {path: /var/lib/grafana/dashboards}}

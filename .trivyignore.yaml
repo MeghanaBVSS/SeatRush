@@ -1,0 +1,7 @@
+misconfigurations:
+  - id: AWS-0053
+    paths: ["infra/aws/app.tf"]
+    statement: The load balancer is the public entrance of the website. Nothing else is reachable from outside.
+  - id: AWS-0104
+    paths: ["infra/aws/network.tf"]
+    statement: Outward traffic is limited to HTTPS. Stripe and the AWS endpoints have no fixed address range to narrow it further.
