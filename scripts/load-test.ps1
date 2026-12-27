@@ -64,8 +64,9 @@ try {
         $killer = $null
         if ($Failover) {
             $victim = @(docker @compose ps -q backend)[0]
+            $after = $arrival + 10
             # A crash, not a shutdown: requests in progress are lost and nothing is cleaned up.
-            $killer = Start-Job -ArgumentList $victim, ($arrival + 10) -ScriptBlock { param($id, $after) Start-Sleep -Seconds $after; docker kill $id | Out-Null; "One of two instances was killed after about $after seconds." }
+            $killer = Start-Job -ScriptBlock { Start-Sleep -Seconds $using:after; docker kill $using:victim | Out-Null; "One of two instances was killed after about $using:after seconds." }
         }
         docker @compose run --rm -e "USERS=$count" -e "MAX_ERROR_RATE=$(if ($Failover) { 0.01 } else { 0.001 })" -e "RUN_ID=$run" -e "ARRIVAL_SECONDS=$arrival" k6 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log
         $k6 = $LASTEXITCODE

@@ -42,7 +42,7 @@ test('the admin pages have no accessibility violations @desktop', async ({ page 
   await page.getByLabel('Email').fill('admin@seatrush.demo');
   await page.getByLabel('Password').fill(process.env.DEMO_ADMIN_PASSWORD!);
   await page.getByRole('button', { name: 'Sign in', exact: true }).last().click();
-  for (const [path, heading] of [['/admin', 'Overview'], ['/admin/events', 'Events'], ['/admin/events/new', 'New event'], ['/admin/venues', 'Venues'], ['/admin/history', 'History']]) {
+  for (const [path, heading] of [['/admin', 'Overview'], ['/admin/events', 'Events'], ['/admin/events/new', 'New event'], ['/admin/venues', 'Venues'], ['/admin/venues/new', 'Build a venue'], ['/admin/lab', 'Engineering Lab'], ['/admin/reliability', 'Reliability'], ['/admin/history', 'History']]) {
     if (path !== '/admin') await page.goto(path);
     await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
     await check(page);

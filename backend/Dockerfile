@@ -10,6 +10,9 @@ RUN --mount=type=cache,target=/root/.m2 ./mvnw -q -B package -DskipUnitTests \
 
 # Dependencies change far less often than code, so they get their own image layers.
 FROM eclipse-temurin:21-jre-alpine
+# Security fixes that came out after the base image did. PATCH=false builds without internet access to Alpine.
+ARG PATCH=true
+RUN if [ "$PATCH" = true ]; then apk upgrade --no-cache; fi
 RUN addgroup -S app && adduser -S -G app -u 10001 app
 WORKDIR /app
 COPY --from=build /layers/dependencies/ ./

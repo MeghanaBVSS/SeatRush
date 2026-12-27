@@ -46,7 +46,7 @@ export default function WaitingRoom() {
         } catch (e) {
           if (stopped) return;
           setProblem(e instanceof ApiError && e.status && e.status < 500 ? e.message : 'Connection lost. Your place is kept while we reconnect.');
-          if (!(e instanceof ApiError) || e.status === 0 || e.status >= 500) next(() => api.queue(id), Math.min(10_000, 1_000 * 2 ** failures++));
+          if (!(e instanceof ApiError) || e.status === 0 || e.status >= 500) next(() => api.queue(id), Math.min(10_000, 1_000 * 2 ** failures++) * (0.75 + Math.random() * 0.5));
         }
       }, delay);
     };

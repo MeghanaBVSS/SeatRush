@@ -3,7 +3,7 @@ import { anotherVisitor, createEvent, customer, pay } from './support';
 
 /** Takes the pictures used in the README: SCREENSHOTS=1 npx playwright test screenshots */
 test.skip(!process.env.SCREENSHOTS, 'only on request');
-test.setTimeout(120_000);
+test.setTimeout(180_000);
 
 async function shoot(page: Page, name: string, fullPage = false) {
   await page.waitForLoadState('networkidle');
@@ -38,6 +38,9 @@ test('customer pages', async ({ page, browser, baseURL }) => {
   await page.getByRole('link', { name: 'View tickets' }).click();
   await expect(page.getByRole('article')).toHaveCount(2);
   await shoot(page, 'ticket');
+  await page.goto((await page.getByRole('link', { name: 'Open ticket page' }).first().getAttribute('href'))!);
+  await expect(page.getByRole('heading', { name: 'Valid ticket' })).toBeVisible();
+  await shoot(page, 'qr-page');
   await page.goto('/account');
   await shoot(page, 'account');
 
@@ -68,6 +71,18 @@ test('admin pages @desktop', async ({ page }) => {
   await page.getByRole('link', { name: 'Nova Reyes' }).click();
   await page.getByRole('tab', { name: 'Seats' }).click();
   await shoot(page, 'admin-seats');
+  await page.getByRole('tab', { name: 'Insight' }).click();
+  await shoot(page, 'admin-insight', true);
+  await page.goto('/admin/venues/new');
+  await shoot(page, 'admin-venue-builder');
+  await page.goto('/admin/reliability');
+  await shoot(page, 'admin-reliability');
   await page.goto('/admin/history');
   await shoot(page, 'admin-history');
+
+  await page.goto('/admin/lab');
+  await page.getByRole('button', { name: /^Bad day/ }).click();
+  await page.getByRole('button', { name: 'Run experiment' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Every rule held' })).toBeVisible({ timeout: 110_000 });
+  await shoot(page, 'admin-lab', true);
 });

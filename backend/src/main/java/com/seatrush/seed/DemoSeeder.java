@@ -110,6 +110,12 @@ class DemoSeeder implements ApplicationRunner {
             if (history) {
                 sell(e, show, buyers, customerId);
             }
+            if (show.image().equals("violet-wave")) {
+                jdbc.sql("""
+                        INSERT INTO flash_sales (id, event_id, tier_id, percent_off, starts_at, ends_at)
+                        SELECT gen_random_uuid(), event_id, id, 25, now(), now() + interval '3 days' FROM price_tiers WHERE event_id = ?""")
+                        .param(e.getId()).update();
+            }
         }
         log.info("Demo data ready. Admin {} and customer {} use the passwords from the environment ({}).", ADMIN, CUSTOMER, adminId);
     }

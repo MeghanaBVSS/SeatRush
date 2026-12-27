@@ -145,16 +145,18 @@ export default function ({ eventId, seats }) {
   const joined = Date.now();
   const line = () => {
     let r = post(`/api/queue/${eventId}`, {}, 'POST /queue');
+    let failures = 0;
     while (Date.now() < deadline) {
       if (judge(r, 'queue')) {
         const s = r.json();
+        failures = 0;
         if (s.state === 'ADMITTED' || s.state === 'SOLD_OUT') return s;
         if (s.state === 'NOT_JOINED') {
           r = post(`/api/queue/${eventId}`, {}, 'POST /queue');
           continue;
         }
         sleep(((s.pollAfterMs || 3000) / 1000) * (0.9 + Math.random() * 0.2));
-      } else sleep(2 + Math.random() * 2);
+      } else sleep(Math.min(10, 2 ** failures++) * (0.75 + Math.random() * 0.5)); // backs off like the waiting room page
       r = get(`/api/queue/${eventId}`, 'GET /queue');
     }
     return null;

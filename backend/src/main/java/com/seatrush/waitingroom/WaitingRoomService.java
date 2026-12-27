@@ -88,7 +88,8 @@ public class WaitingRoomService {
         double perSecond = (measured ? recent : event.getAdmissionRatePerMin()) / 60.0;
         Long estimate = perSecond > 0 ? (long) Math.ceil(position / perSecond) : null; // null: nobody has left yet
         return new Status(State.WAITING, position, waiting, active, estimate, null, null,
-                Math.min(6_000, 1_500 + position * 2));
+                // Far back, asking often gains nothing. 10,000 people in line cost about 1,000 requests a second this way.
+                Math.min(15_000, 1_500 + position * 4));
     }
 
     public void leave(UUID eventId, UUID userId) {

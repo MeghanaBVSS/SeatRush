@@ -26,13 +26,30 @@ Transactional holds with row locks, Redis claims as an optimisation, outbox with
 ## Phases
 | Phase | State | Evidence |
 |---|---|---|
-| 1 Tickets, gate | in progress | |
-| 2 Seat finder, favourites, search | | |
-| 3 Organiser tools | | |
-| 4 Reliability | | |
-| 5 New look | | |
-| 6 Observability | | |
-| 7 Engineering Lab | | |
-| 8 Chaos and load | | |
-| 9 Security | | |
-| 10 Deployment and docs | | |
+| 1 Tickets, gate, PDF, transfer | done | `TicketIT`, `tickets.spec.ts` (reads a picture of the real QR) |
+| 2 Seat finder, favourites, search | done | `SeatFinderTest`, `DiscoveryIT` |
+| 3 Organizer tools | done | `OrganizerIT`, `organizer.spec.ts` |
+| 4 Reliability: breakers, replay, several instances | done | `ClusterIT`, `MessagingIT`, `ChaosIT` |
+| 5 New look | done | `accessibility.spec.ts`, `docs/screenshots` |
+| 6 Observability | done | `docker-compose.observe.yml`, `infra/observability` |
+| 7 Engineering Lab | done | `LabIT`, `lab.spec.ts` |
+| 8 Chaos and load | done | `docs/RELIABILITY.md`, `docs/PERFORMANCE.md` |
+| 9 Security | done | `SecurityIT`, `.github/workflows/security.yml`, `docs/SECURITY.md` |
+| 10 Deployment and docs | done, never deployed | `DEPLOYMENT.md` |
+
+## Bugs that the upgrade found and fixed
+- The QR held a bare code, so a phone showed nothing.
+- **The server could freeze.** The availability cache loaded from the database inside a monitor and pinned every carrier thread. Found by the Engineering Lab, covered by `ShortCacheTest`.
+- **The server could die of its own load.** 10,000 customers filled the heap. It now refuses early (`OverloadFilter`).
+- A database connection that dropped in mid-transaction answered 500 instead of 503. Found by CI.
+- nginx kept sending requests to a dead instance.
+- Two instances starting together both loaded the demo data.
+- A message about something deleted was retried until it blocked its partition.
+- The first image scan found outdated system packages, `lz4-java` and `snappy-java`.
+
+## Not done, and why
+- **Stripe sandbox:** needs `sk_test_`, `pk_test_` and `whsec_` keys.
+- **AWS:** needs an account and approval, because it costs money.
+- **PowerShell scripts on Windows:** run with PowerShell 7 on Linux only.
+- **Load from several machines:** the generator shares the machine with the application.
+- **Offline door scanning, email delivery and password reset:** out of scope.
