@@ -16,7 +16,7 @@
     <skipUnitTests>false</skipUnitTests>
     <java.version>21</java.version>
     <springdoc.version>3.1.1</springdoc.version>
-    <stripe.version>34.2.0</stripe.version>
+    <stripe.version>35.0.0</stripe.version>
     <pdfbox.version>3.0.8</pdfbox.version>
     <zxing.version>3.5.3</zxing.version>
     <resilience4j.version>2.4.0</resilience4j.version>
